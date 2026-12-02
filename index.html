@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Z MEDIA — الأخبار والتحليلات كما تحدث.">
+<meta property="og:site_name" content="Z MEDIA">
+<title>Z MEDIA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&family=Space+Grotesk:wght@400;600;700&display=swap">
+    <link rel="stylesheet" href="css/style.css?v=z-media-ai-publisher-1">
+</head>
+<body>
+<div id="loader"><div class="logo"><span class="w">Z</span><span class="nm">MEDIA</span><img class="hm" src="hm-logo.svg" alt="HM" onerror="this.style.display='none'"></div></div>
+<canvas id="globe"></canvas>
+<img class="wm-mark" src="hm-logo.svg" alt="" aria-hidden="true" onerror="this.style.display='none'">
+
+<header><div class="wrap bar">
+<a class="logo" href="#top" aria-label="Z MEDIA"><span class="w">Z</span><span class="nm">MEDIA</span><img class="hm" src="hm-logo.svg" alt="HM" onerror="this.style.display='none'"></a>
+<button class="header-tool account-tool" id="account" aria-label="تسجيل الدخول"><svg class="tool-icon user-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path></svg><small>تسجيل الدخول</small></button>
+<nav id="nav"></nav>
+<div class="bar-tools">
+<div class="language-control">
+<button class="header-tool language-tool" id="lang" aria-label="تغيير اللغة" aria-expanded="false" aria-controls="language-menu"><svg class="tool-icon language-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><small data-t="langLabel">تغيير اللغة</small></button>
+<div id="language-menu" class="language-menu" hidden><button type="button" data-language="ar"><span>ع</span> العربية</button><button type="button" data-language="en"><span>A</span> English</button></div>
+</div>
+<button class="ib" id="gear" aria-label="Settings">⚙</button>
+</div>
+</div></header>
+
+<main id="top"><div class="wrap">
+<div class="hero">
+<div class="ticker" id="ticker"><span class="tag-b" data-t="brk"></span><span id="tk"></span></div>
+<h1 data-t="h1"></h1><p data-t="sub"></p>
+<div><a class="btn" href="#latest" data-t="cta"></a></div>
+</div>
+<section id="latest"><h2 data-t="latest"></h2><div id="news-tools"><input id="news-search" type="search" placeholder="ابحث في الأخبار"><div class="category-picker" id="category-picker"><button id="category-trigger" type="button" aria-expanded="false" aria-controls="category-menu"><span id="category-selected">كل التصنيفات</span><span aria-hidden="true">⌄</span></button><div id="category-menu" class="category-menu" hidden></div></div><select id="news-category" hidden aria-hidden="true"></select></div><div class="grid" id="g1"></div></section>
+<section id="world"><h2 data-t="world"></h2><div class="grid" id="g2"></div></section>
+</div></main>
+<footer><div class="wrap"><div class="logo" style="font-size:.7rem;margin-bottom:10px"><span class="w">Z</span><span class="nm">MEDIA</span></div><span data-t="ft"></span></div></footer>
+
+<aside id="panel" aria-label="Settings">
+<div class="row"><h2 style="margin:0" data-t="set"></h2><button class="ib" id="x">✕</button></div>
+<div class="th" id="ths"></div>
+<div class="row"><span data-t="c1"></span><input type="color" id="p1"></div>
+<div class="row"><span data-t="c2"></span><input type="color" id="p2"></div>
+<div class="row"><span data-t="d3"></span><input type="checkbox" id="t3" checked></div>
+<div class="row"><span data-t="fx"></span><input type="checkbox" id="tf" checked></div>
+<button class="btn" id="rs" style="width:100%;margin-top:10px" data-t="reset"></button>
+</aside>
+<div id="bnav"></div><div id="reader" hidden></div>
+<div class="toast" id="toast"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/app.js?v=z-media-ai-publisher-1"></script>
+</body>
+</html>
