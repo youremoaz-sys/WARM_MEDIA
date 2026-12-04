@@ -244,6 +244,16 @@ create table if not exists public.wm_news_likes (
 create index if not exists wm_news_likes_article_idx
   on public.wm_news_likes (article_id);
 
+create table if not exists public.wm_news_saved_posts (
+  article_id uuid not null references public.wm_news_articles(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (article_id, user_id)
+);
+
+create index if not exists wm_news_saved_posts_user_idx
+  on public.wm_news_saved_posts (user_id, created_at desc);
+
 create or replace function public.wm_is_admin(check_user_id uuid default auth.uid())
 returns boolean
 language sql stable security definer
@@ -361,6 +371,34 @@ create trigger wm_auth_user_created
   after insert on auth.users
   for each row execute function public.wm_create_profile();
 
+create or replace function public.wm_ensure_profile()
+returns void
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  auth_user auth.users%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  select * into auth_user from auth.users where id = auth.uid();
+  if not found then
+    raise exception 'Authenticated account not found' using errcode = '42501';
+  end if;
+  insert into public.wm_profiles (user_id, display_name)
+  values (
+    auth_user.id,
+    coalesce(nullif(btrim(auth_user.raw_user_meta_data ->> 'display_name'), ''),
+             split_part(coalesce(auth_user.email, auth_user.phone, 'User'), '@', 1))
+  )
+  on conflict (user_id) do nothing;
+end;
+$$;
+revoke all on function public.wm_ensure_profile() from public;
+grant execute on function public.wm_ensure_profile() to authenticated;
+
 create or replace function public.wm_touch_updated_at()
 returns trigger
 language plpgsql
@@ -466,6 +504,7 @@ alter table public.wm_news_articles enable row level security;
 alter table public.wm_news_comments enable row level security;
 alter table public.wm_comment_likes enable row level security;
 alter table public.wm_news_likes enable row level security;
+alter table public.wm_news_saved_posts enable row level security;
 alter table public.wm_site_settings enable row level security;
 alter table public.wm_user_moderation enable row level security;
 
@@ -583,10 +622,26 @@ drop policy if exists "Users remove own likes" on public.wm_news_likes;
 create policy "Users remove own likes" on public.wm_news_likes
   for delete to authenticated using (user_id = auth.uid() and public.wm_is_active() and public.wm_has_current_legal_consent());
 
+drop policy if exists "Users read own saved posts" on public.wm_news_saved_posts;
+create policy "Users read own saved posts" on public.wm_news_saved_posts
+  for select to authenticated using (user_id = auth.uid() and public.wm_is_active());
+drop policy if exists "Users save published news" on public.wm_news_saved_posts;
+create policy "Users save published news" on public.wm_news_saved_posts
+  for insert to authenticated with check (
+    user_id = auth.uid()
+    and public.wm_is_active()
+    and public.wm_has_current_legal_consent()
+    and exists (select 1 from public.wm_news_articles n
+                where n.id = article_id and n.status = 'published')
+  );
+drop policy if exists "Users remove own saved posts" on public.wm_news_saved_posts;
+create policy "Users remove own saved posts" on public.wm_news_saved_posts
+  for delete to authenticated using (user_id = auth.uid() and public.wm_is_active() and public.wm_has_current_legal_consent());
+
 grant usage on schema public to anon, authenticated;
 grant select on public.wm_profiles, public.wm_admins, public.wm_categories,
   public.wm_news_articles, public.wm_news_comments, public.wm_news_likes,
-  public.wm_comment_likes, public.wm_news_stats, public.wm_comment_stats,
+  public.wm_comment_likes, public.wm_news_saved_posts, public.wm_news_stats, public.wm_comment_stats,
   public.wm_site_settings to anon, authenticated;
 grant select on public.wm_legal_consents to authenticated;
 revoke insert, update, delete on public.wm_legal_consents from anon, authenticated, public;
@@ -598,6 +653,7 @@ grant insert, update, delete on public.wm_categories, public.wm_news_articles to
 grant insert, update, delete on public.wm_news_comments to authenticated;
 grant insert, delete on public.wm_comment_likes to authenticated;
 grant insert, delete on public.wm_news_likes to authenticated;
+grant insert, delete on public.wm_news_saved_posts to authenticated;
 grant update on public.wm_site_settings to authenticated;
 grant usage, select on sequence public.wm_categories_id_seq to authenticated;
 

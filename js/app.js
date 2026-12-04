@@ -1,8 +1,8 @@
 const $=s=>document.querySelector(s),R=document.documentElement;
 const SUPABASE_URL="https://jntlxhkftcdbepkfppdi.supabase.co",SUPABASE_KEY="sb_publishable_KIyYdrrserJ07BVMm8BDhw_Phb-X7No";
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let currentUser=null,currentProfile=null,currentAdmin=null,currentLegalConsent=null,newsStats={},categoryNames=[],categoryRows=[],publicAdmins=[],publicAgents=[],newsSearch="",newsCategory="",commentsRequest=0,pendingInteraction=null;
-const U={ar:{account:"الحساب",signIn:"تسجيل الدخول",signUp:"إنشاء حساب",signOut:"تسجيل الخروج",profile:"الملف الشخصي",email:"البريد الإلكتروني",password:"كلمة المرور",newPassword:"كلمة المرور الجديدة",confirm:"تأكيد كلمة المرور",name:"الاسم",avatar:"الصورة الشخصية",save:"حفظ",close:"إغلاق",error:"تعذر إكمال العملية.",authError:"تحقق من البيانات المدخلة.",authRequired:"يلزم تسجيل الدخول للتفاعل.",signInPrompt:"سجّل الدخول أو أنشئ حسابًا للمتابعة.",registered:"تم إنشاء الحساب.",verifyEmail:"تحقق من بريدك لتأكيد الحساب، ثم سجّل الدخول.",resetSent:"تم إرسال رابط استعادة كلمة المرور.",passwordChanged:"تم تحديث كلمة المرور.",profileSaved:"تم تحديث الملف الشخصي.",commentDeleted:"تم حذف التعليق.",commentUpdated:"تم تعديل التعليق.",likes:"إعجاب",comments:"تعليقات",send:"نشر التعليق",commentPlaceholder:"اكتب تعليقك…",search:"ابحث في الأخبار",allCategories:"كل التصنيفات",language:"تغيير اللغة",share:"مشاركة",copyLink:"نسخ الرابط",copied:"تم نسخ الرابط",admin:"Admin",adminPanel:"لوحة تحكم الأدمن",terms:"شروط الاستخدام",privacy:"سياسة الخصوصية",acceptLegal:"أوافق على شروط الاستخدام وسياسة الخصوصية",consentRequired:"يجب الموافقة على الشروط وسياسة الخصوصية للمتابعة.",updatedLegal:"تم تحديث الشروط أو سياسة الخصوصية. راجع النص الحالي ووافق للمتابعة.",continue:"متابعة",legalSaved:"تم حفظ موافقتك.",edit:"تعديل",delete:"حذف",cancel:"إلغاء",uploadError:"الملف غير مدعوم أو حجمه أكبر من 100MB.",defaultAvatar:"مستخدم"},en:{account:"Account",signIn:"Sign in",signUp:"Create account",signOut:"Sign out",profile:"Profile",email:"Email",password:"Password",newPassword:"New password",confirm:"Confirm password",name:"Name",avatar:"Profile photo",save:"Save",close:"Close",error:"Could not complete the request.",authError:"Check the information and try again.",authRequired:"Sign in is required to interact.",signInPrompt:"Sign in or create an account to continue.",registered:"Account created.",verifyEmail:"Confirm your email, then sign in.",resetSent:"Password reset email sent.",passwordChanged:"Password updated.",profileSaved:"Profile updated.",commentDeleted:"Comment deleted.",commentUpdated:"Comment updated.",likes:"Like",comments:"Comments",send:"Post comment",commentPlaceholder:"Write a comment…",search:"Search news",allCategories:"All categories",language:"Change language",share:"Share",copyLink:"Copy link",copied:"Link copied",admin:"Admin",adminPanel:"Admin dashboard",terms:"Terms of use",privacy:"Privacy policy",acceptLegal:"I agree to the Terms of Use and Privacy Policy",consentRequired:"You must accept the terms and privacy policy to continue.",updatedLegal:"The terms or privacy policy have changed. Review the current text and accept to continue.",continue:"Continue",legalSaved:"Your consent has been saved.",edit:"Edit",delete:"Delete",cancel:"Cancel",uploadError:"Unsupported file or size exceeds 100MB.",defaultAvatar:"User"}};
+let currentUser=null,currentProfile=null,currentAdmin=null,currentLegalConsent=null,newsStats={},categoryNames=[],categoryRows=[],publicAdmins=[],publicAgents=[],newsSearch="",newsCategory="",commentsRequest=0,pendingInteraction=null,savedArticleIds=new Set(),profileTab="posts";
+const U={ar:{account:"الحساب",signIn:"تسجيل الدخول",signUp:"إنشاء حساب",signOut:"تسجيل الخروج",profile:"الملف الشخصي",email:"البريد الإلكتروني",password:"كلمة المرور",showPassword:"إظهار كلمة المرور",hidePassword:"إخفاء كلمة المرور",newPassword:"كلمة المرور الجديدة",confirm:"تأكيد كلمة المرور",name:"الاسم",avatar:"الصورة الشخصية",save:"حفظ",savePost:"حفظ المنشور",savedPost:"محفوظ",unsavePost:"إزالة من المحفوظات",posts:"منشوراتي",likedPosts:"أعجبتني",savedPosts:"المحفوظات",accountSettings:"إعدادات الحساب",noPosts:"لا توجد منشورات بعد.",noLikedPosts:"لم تعجبك منشورات بعد.",noSavedPosts:"لا توجد منشورات محفوظة.",changeEmail:"تغيير البريد الإلكتروني",newEmail:"البريد الإلكتروني الجديد",changePassword:"تغيير كلمة المرور",emailVerification:"سيُرسل رابط تحقق إلى بريدك الجديد.",emailChanged:"تم إرسال رابط التحقق إلى البريد الجديد.",close:"إغلاق",error:"تعذر إكمال العملية.",authError:"تحقق من البيانات المدخلة.",authRequired:"يلزم تسجيل الدخول للتفاعل.",signInPrompt:"سجّل الدخول أو أنشئ حسابًا للمتابعة.",registered:"تم إنشاء الحساب وتسجيل الدخول بنجاح.",loginSuccess:"مرحباً بك! تم تسجيل الدخول بنجاح.",verifyEmail:"تحقق من بريدك لتأكيد الحساب، ثم سجّل الدخول.",resetSent:"تم إرسال رابط استعادة كلمة المرور.",passwordChanged:"تم تحديث كلمة المرور.",profileSaved:"تم تحديث الملف الشخصي.",commentDeleted:"تم حذف التعليق.",commentUpdated:"تم تعديل التعليق.",likes:"إعجاب",comments:"تعليقات",send:"نشر التعليق",commentPlaceholder:"اكتب تعليقك…",search:"ابحث في الأخبار",allCategories:"كل التصنيفات",language:"تغيير اللغة",share:"مشاركة",copyLink:"نسخ الرابط",copied:"تم نسخ الرابط",admin:"Admin",adminPanel:"لوحة تحكم الأدمن",terms:"شروط الاستخدام",privacy:"سياسة الخصوصية",acceptLegal:"أوافق على شروط الاستخدام وسياسة الخصوصية",consentRequired:"يجب الموافقة على الشروط وسياسة الخصوصية للمتابعة.",updatedLegal:"تم تحديث الشروط أو سياسة الخصوصية. راجع النص الحالي ووافق للمتابعة.",continue:"متابعة",legalSaved:"تم حفظ موافقتك.",edit:"تعديل",delete:"حذف",cancel:"إلغاء",uploadError:"الملف غير مدعوم أو حجمه أكبر من 100MB.",defaultAvatar:"مستخدم"},en:{account:"Account",signIn:"Sign in",signUp:"Create account",signOut:"Sign out",profile:"Profile",email:"Email",password:"Password",showPassword:"Show password",hidePassword:"Hide password",newPassword:"New password",confirm:"Confirm password",name:"Name",avatar:"Profile photo",save:"Save",savePost:"Save post",savedPost:"Saved",unsavePost:"Remove saved post",posts:"My posts",likedPosts:"Liked",savedPosts:"Saved",accountSettings:"Account settings",noPosts:"No posts yet.",noLikedPosts:"You haven't liked any posts yet.",noSavedPosts:"No saved posts yet.",changeEmail:"Change email",newEmail:"New email address",changePassword:"Change password",emailVerification:"A verification link will be sent to your new email.",emailChanged:"A verification link was sent to your new email.",close:"Close",error:"Could not complete the request.",authError:"Check the information and try again.",authRequired:"Sign in is required to interact.",signInPrompt:"Sign in or create an account to continue.",registered:"Account created and signed in.",loginSuccess:"Welcome! You are now signed in.",verifyEmail:"Confirm your email, then sign in.",resetSent:"Password reset email sent.",passwordChanged:"Password updated.",profileSaved:"Profile updated.",commentDeleted:"Comment deleted.",commentUpdated:"Comment updated.",likes:"Like",comments:"Comments",send:"Post comment",commentPlaceholder:"Write a comment…",search:"Search news",allCategories:"All categories",language:"Change language",share:"Share",copyLink:"Copy link",copied:"Link copied",admin:"Admin",adminPanel:"Admin dashboard",terms:"Terms of use",privacy:"Privacy policy",acceptLegal:"I agree to the Terms of Use and Privacy Policy",consentRequired:"You must accept the terms and privacy policy to continue.",updatedLegal:"The terms or privacy policy have changed. Review the current text and accept to continue.",continue:"Continue",legalSaved:"Your consent has been saved.",edit:"Edit",delete:"Delete",cancel:"Cancel",uploadError:"Unsupported file or size exceeds 100MB.",defaultAvatar:"User"}};
 const LEGAL={ar:{terms:{title:"شروط الاستخدام",sections:[["استخدام المنصة","تُقدَّم Z MEDIA لعرض الأخبار والمحتوى والتفاعل معه. باستخدامك للموقع، توافق على هذه الشروط وعلى الالتزام بالقوانين المعمول بها."],["الحسابات والمحتوى","أنت مسؤول عن صحة معلومات حسابك وعن المحتوى الذي تنشره. لا تنشر مواد غير قانونية أو مضللة عمدًا أو تنتهك حقوق الآخرين أو خصوصيتهم. لا تشارك كلمة مرورك مع أحد."],["التعليقات والإشراف","قد تُعرض التعليقات والملفات الشخصية علنًا. يمكن للمسؤولين إزالة المحتوى المخالف أو حظر الحسابات التي تسيء استخدام المنصة. لا تمنح صفة المسؤول أو التوثيق إلا بقرار إداري موثوق."],["المحتوى الإخباري","تُعرض الأخبار لأغراض إعلامية. قد تتغير المعلومات أو تُصحح، ولا تمثل المواد المنشورة ضمانًا لاكتمالها أو دقتها في كل وقت."],["التوفر والتغييرات","قد تتوقف بعض الوظائف مؤقتًا للصيانة أو لأسباب تقنية. يجوز تحديث الشروط عند الحاجة؛ وتُطلب الموافقة مجددًا عند تغيير رقم الإصدار."],["التواصل والإنهاء","يمكنك التوقف عن استخدام المنصة في أي وقت. لمعالجة طلب متعلق بحسابك أو محتواك، تواصل مع إدارة Z MEDIA عبر قناة الدعم التي توفرها المنصة."]]},privacy:{title:"سياسة الخصوصية",sections:[["البيانات التي نجمعها","عند إنشاء حساب، يعالج Supabase بيانات المصادقة مثل البريد الإلكتروني، ويُخزَّن اسم العرض والصورة الشخصية في ملف الحساب. عند استخدام التفاعلات، تُحفظ التعليقات والإعجابات ومعرّف الخبر ووقت الإنشاء."],["كيف تُستخدم البيانات","تُستخدم البيانات لإنشاء الحساب وإدارته، وعرض الملف الشخصي والتعليقات، وحفظ الإعجابات، وتأمين المنصة، وإدارة المحتوى. لا نخزن كلمات المرور كنص مكشوف؛ تتم المصادقة عبر Supabase Auth."],["المحتوى الظاهر للآخرين","الأخبار المنشورة والتعليقات وأسماء العرض والصور المرتبطة بها قد تكون مرئية للزوار. البريد الإلكتروني وبيانات المصادقة ليست جزءًا من المحتوى العام."],["التخزين والخدمات","تُعالج البيانات في قاعدة بيانات Supabase وStorage الخاصة بالمشروع. تُخزَّن تفضيلات اللغة والثيم محليًا في متصفحك، كما يستخدم الموقع جلسة Supabase لإبقائك مسجلًا عند اختيارك ذلك."],["الأمان والمشاركة","تُطبَّق سياسات صلاحيات على قاعدة البيانات والملفات، وتُحفظ مفاتيح الإدارة السرية على الخادم فقط. لا توجد حماية تقنية مضمونة بالكامل. قد تُعالَج البيانات بواسطة مزود الخدمة لتشغيل خدماته، ولا نبيع بيانات الحسابات."],["الاحتفاظ والتحكم","يمكنك تعديل اسمك وصورتك من الملف الشخصي. تبقى البيانات ما دام الحساب والمحتوى قائمين، ما لم تُحذف أو يلزم الاحتفاظ بها لأسباب تشغيلية أو قانونية. لطلب حذف الحساب أو الاستفسار عن بياناتك، تواصل مع إدارة المنصة."]]}},en:{terms:{title:"Terms of Use",sections:[["Using the platform","Z MEDIA provides news and related content for viewing and interaction. By using the site, you agree to these terms and applicable laws."],["Accounts and content","You are responsible for your account information and the content you submit. Do not post unlawful or deliberately misleading material, or material that violates another person's rights or privacy. Keep your password private."],["Comments and moderation","Comments and profile details may be public. Administrators may remove violating content or block accounts that misuse the platform. Administrator and verified status can only be assigned through trusted administration."],["News content","News is provided for informational purposes. Information may change or be corrected; publication does not guarantee completeness or continuing accuracy."],["Availability and changes","Features may be unavailable temporarily for maintenance or technical reasons. These terms may be updated when needed; consent is requested again when the version changes."],["Contact and termination","You may stop using the platform at any time. Contact Z MEDIA administration through the support channel provided by the platform for account or content requests."]]},privacy:{title:"Privacy Policy",sections:[["Data we process","When you register, Supabase Auth processes authentication details such as your email. Your display name and profile image are stored with your profile. Interactions store comment text, likes, the related article ID, and creation time."],["How data is used","Data is used to create and manage accounts, show profiles and comments, save likes, secure the platform, and administer content. Passwords are not stored as readable text; authentication is handled by Supabase Auth."],["Information visible to others","Published news, comments, display names, and associated profile images may be visible to visitors. Email and authentication data are not part of public content."],["Storage and services","Data is processed in this project's Supabase database and Storage. Language and theme preferences are stored locally in your browser. Supabase session storage keeps you signed in when you choose to sign in."],["Security and sharing","Database and file access policies are used, and administrative secrets are kept on the server. No technical protection is absolute. The service provider may process data to operate its services; account data is not sold."],["Retention and control","You can edit your display name and profile image from your profile. Data remains while the account and content remain unless deleted or retained for operational or legal reasons. Contact platform administration to request account deletion or ask about your data."]]}}};
 let legalVersion="1.0";
 const UX=()=>U[st.lang]||U.ar;
@@ -16,6 +16,23 @@ let st={lang:"ar",theme:"red",p:TH.red[0],s:TH.red[1],d3:true,fx:true};
 try{Object.assign(st,JSON.parse(localStorage.getItem("wm")||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem("wm",JSON.stringify(st))}catch(e){}};
 const L=()=>T[st.lang];
+function authErrorText(error){
+ const code=String(error?.code||"").toLowerCase(),message=String(error?.message||"");
+ const messages={
+  invalid_credentials:{ar:"البريد الإلكتروني أو كلمة المرور غير صحيحة.",en:"Email or password is incorrect."},
+  email_not_confirmed:{ar:"يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول.",en:"Confirm your email address before signing in."},
+  user_already_exists:{ar:"يوجد حساب بهذا البريد الإلكتروني بالفعل.",en:"An account with this email already exists."},
+  email_exists:{ar:"يوجد حساب بهذا البريد الإلكتروني بالفعل.",en:"An account with this email already exists."},
+  weak_password:{ar:"كلمة المرور ضعيفة؛ استخدم كلمة مرور أقوى.",en:"The password is too weak; choose a stronger password."},
+  otp_expired:{ar:"انتهت صلاحية الرابط. اطلب رابطًا جديدًا.",en:"This link has expired. Request a new one."},
+  access_denied:{ar:"رابط الاستعادة غير صالح أو انتهت صلاحيته.",en:"The recovery link is invalid or has expired."},
+  too_many_requests:{ar:"محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.",en:"Too many attempts. Wait a little and try again."}
+ };
+ if(messages[code])return messages[code][st.lang]||messages[code].en;
+ if(/already registered|already exists/i.test(message))return messages.user_already_exists[st.lang]||messages.user_already_exists.en;
+ if(/invalid login credentials/i.test(message))return messages.invalid_credentials[st.lang]||messages.invalid_credentials.en;
+ return message||UX().error;
+}
 const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)).join(",");
 function paint(){
  R.style.setProperty("--p",st.p);R.style.setProperty("--s",st.s);R.style.setProperty("--glow","rgba("+hex2rgb(st.p)+",.45)");
@@ -50,7 +67,7 @@ function text(){
  $("#bset").onclick=()=>{$("#panel").classList.add("open");mv(4)};
  spy();
  $("#ths").innerHTML=Object.keys(TH).map(k=>`<button data-k="${k}" class="${k===st.theme?"on":""}">${l.th[k]}</button>`).join("");
- const card=a=>`<article class="card" data-id="${esc(a.id)}"><div class="img">${a.img?`<img class="news-cover" src="${esc(a.img)}" alt="" loading="lazy" decoding="async">`:""}${a.br?`<span class="tag-b">${l.brk}</span>`:""}</div><div class="bd"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1]||"")}</span><div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><h3>${esc(a.title)}</h3><p class="post-excerpt">${esc(a.body||"")}</p>${a.source?`<div class="meta">${sourceMarkup(a.source)}</div>`:""}<div class="meta"><span data-views-for="${esc(a.id)}">${a.views||0} ${l.views}</span></div><div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}">❤️ ${newsStats[a.id]?.like_count||0}${a.liked?" ✓":""}</button><button type="button" data-comments="${esc(a.id)}" aria-label="${UX().comments}">💬 ${newsStats[a.id]?.comment_count||0}</button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">🔗</button></div><span class="more">${l.read}</span></div></article>`;
+ const card=a=>`<article class="card" data-id="${esc(a.id)}"><div class="img">${a.img?`<img class="news-cover" src="${esc(a.img)}" alt="" loading="lazy" decoding="async">`:""}${a.br?`<span class="tag-b">${l.brk}</span>`:""}</div><div class="bd"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1]||"")}</span><div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><h3>${esc(a.title)}</h3><p class="post-excerpt">${esc(a.body||"")}</p>${a.source?`<div class="meta">${sourceMarkup(a.source)}</div>`:""}<div class="meta"><span data-views-for="${esc(a.id)}">${a.views||0} ${l.views}</span></div><div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}">❤️ ${newsStats[a.id]?.like_count||0}${a.liked?" ✓":""}</button><button type="button" data-comments="${esc(a.id)}" aria-label="${UX().comments}">💬 ${newsStats[a.id]?.comment_count||0}</button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">🔗</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}">${savedArticleIds.has(a.id)?`🔖 ${UX().savedPost}`:"🔖"}</button></div><span class="more">${l.read}</span></div></article>`;
  const S=[...A].sort((x,y)=>y.ts-x.ts).filter(a=>(!newsSearch||`${a.title} ${a.body} ${a.source}`.toLowerCase().includes(newsSearch.toLowerCase()))&&(!newsCategory||String(a.cat)===newsCategory)),Wd=S.filter(a=>a.cat===1),B=S.filter(a=>a.br);
  $("#g1").innerHTML=S.map(card).join("")||`<p class="empty">${l.noNews}</p>`;
  $("#g2").innerHTML=Wd.map(card).join("");$("#world").hidden=!Wd.length;
@@ -111,7 +128,7 @@ async function loadMoreReplies(button){
  }catch(error){toast(error.message||UX().error)}finally{button.disabled=false}
 }
 /* Public browsing stays open; only social interactions require a Supabase session. */
-document.body.insertAdjacentHTML("beforeend",`<div id="wm-auth" hidden><div class="wm-dialog"><div class="wm-dialog-head"><div class="logo"><span class="w">Z</span><span class="nm">MEDIA</span><img class="hm" src="hm-logo.svg" alt="HM"></div><button class="ib wm-close" aria-label="${UX().close}">✕</button></div><div id="wm-auth-content"></div></div></div><div id="wm-legal-view" hidden><section class="wm-legal-dialog" role="dialog" aria-modal="true" aria-labelledby="wm-legal-title"><button type="button" class="ib wm-legal-close" aria-label="${UX().close}">✕</button><article id="wm-legal-content"></article></section></div>`);
+document.body.insertAdjacentHTML("beforeend",`<div id="wm-auth" hidden><div class="wm-dialog"><div class="wm-dialog-head"><div class="logo"><span class="brand-wordmark"><svg class="brand-z" viewBox="0 0 58 56" aria-hidden="true"><path d="M5 7h48L7 47h50"></path></svg><span class="brand-nm">MEDIA</span></span><img class="hm" src="hm-logo.svg" alt="HM"></div><button class="ib wm-close" aria-label="${UX().close}">✕</button></div><div id="wm-auth-content"></div></div></div><div id="wm-legal-view" hidden><section class="wm-legal-dialog" role="dialog" aria-modal="true" aria-labelledby="wm-legal-title"><button type="button" class="ib wm-legal-close" aria-label="${UX().close}">✕</button><article id="wm-legal-content"></article></section></div>`);
 const authBox=$("#wm-auth"),authContent=$("#wm-auth-content");
 const legalBox=$("#wm-legal-view");
 try{pendingInteraction=JSON.parse(sessionStorage.getItem("wm-pending-interaction")||"null")}catch{}
@@ -120,24 +137,52 @@ function openAuth(mode="signin"){
  authBox.hidden=false;
  const signUp=mode==="signup",recovery=mode==="recovery";
  const legalLinks=`<div class="wm-legal-links"><button type="button" data-legal-open="terms">${UX().terms}</button><button type="button" data-legal-open="privacy">${UX().privacy}</button></div>`;
- authContent.innerHTML=`<h2>${recovery?(st.lang==="ar"?"تعيين كلمة مرور جديدة":"Set a new password"):signUp?UX().signUp:UX().signIn}</h2>${recovery?"":`<p>${UX().signInPrompt}</p>`}<form id="wm-auth-form"><input type="hidden" name="mode" value="${mode}">${signUp?`<label>${UX().name}<input name="name" autocomplete="name" maxlength="80" required></label>`:""}${recovery?"":`<label>${UX().email}<input name="email" type="email" autocomplete="email" maxlength="254" required></label>`}<label>${recovery?UX().newPassword:UX().password}<span class="password-field"><input name="password" type="password" autocomplete="${signUp||recovery?"new-password":"current-password"}" minlength="8" required><button class="password-toggle" type="button" aria-label="${UX().password}">◉</button></span></label>${signUp||recovery?`<label>${UX().confirm}<span class="password-field"><input name="confirm" type="password" autocomplete="new-password" minlength="8" required><button class="password-toggle" type="button" aria-label="${UX().confirm}">◉</button></span></label>`:""}${signUp?`<div class="wm-consent"><input id="wm-signup-consent" name="legal_consent" type="checkbox" required><div><label for="wm-signup-consent">${UX().acceptLegal}</label><div class="wm-legal-links"><button type="button" data-legal-open="terms">${UX().terms}</button><button type="button" data-legal-open="privacy">${UX().privacy}</button></div></div></div>`:""}<button class="btn" type="submit">${recovery?UX().save:signUp?UX().signUp:UX().signIn}</button></form>${recovery?"":`${!signUp?legalLinks:""}<div class="wm-auth-links"><button type="button" id="wm-auth-switch" data-mode="${signUp?"signin":"signup"}">${signUp?UX().signIn:UX().signUp}</button>${!signUp?`<button type="button" id="wm-forgot">${st.lang==="ar"?"نسيت كلمة المرور؟":"Forgot password?"}</button>`:""}</div>`}`;
+ authContent.innerHTML=`<h2>${recovery?(st.lang==="ar"?"تعيين كلمة مرور جديدة":"Set a new password"):signUp?UX().signUp:UX().signIn}</h2>${recovery?"":`<p>${UX().signInPrompt}</p>`}<form id="wm-auth-form"><input type="hidden" name="mode" value="${mode}">${signUp?`<label>${UX().name}<input name="name" autocomplete="name" maxlength="80" required></label>`:""}${recovery?"":`<label>${UX().email}<input name="email" type="email" autocomplete="email" maxlength="254" required></label>`}${passwordField("password",recovery?UX().newPassword:UX().password,signUp||recovery?"new-password":"current-password")}${signUp||recovery?passwordField("confirm",UX().confirm,"new-password"):""}${signUp?`<div class="wm-consent"><input id="wm-signup-consent" name="legal_consent" type="checkbox" required><div><label for="wm-signup-consent">${UX().acceptLegal}</label><div class="wm-legal-links"><button type="button" data-legal-open="terms">${UX().terms}</button><button type="button" data-legal-open="privacy">${UX().privacy}</button></div></div></div>`:""}<button class="btn" type="submit">${recovery?UX().save:signUp?UX().signUp:UX().signIn}</button></form>${recovery?"":`${!signUp?legalLinks:""}<div class="wm-auth-links"><button type="button" id="wm-auth-switch" data-mode="${signUp?"signin":"signup"}">${signUp?UX().signIn:UX().signUp}</button>${!signUp?`<button type="button" id="wm-forgot">${st.lang==="ar"?"نسيت كلمة المرور؟":"Forgot password?"}</button>`:""}</div>`}`;
+}
+function passwordIcon(visible){
+ return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>${visible?'<path d="m3 3 18 18"/>':""}</svg>`;
+}
+function passwordField(name,label,autocomplete){
+ return `<label>${label}<span class="password-field"><input name="${name}" type="password" autocomplete="${autocomplete}" minlength="8" required><button class="password-toggle" type="button" data-password-toggle aria-label="${UX().showPassword}" aria-pressed="false">${passwordIcon(false)}</button></span></label>`;
 }
 function openLegalView(documentType){
  const type=documentType==="privacy"?"privacy":"terms",copy=LEGAL[st.lang]?.[type]||LEGAL.ar[type];
  legalBox.hidden=false;
  $("#wm-legal-content").innerHTML=`<h2 id="wm-legal-title">${copy.title}</h2><p class="wm-legal-version">${st.lang==="ar"?"الإصدار":"Version"} ${esc(legalVersion)}</p>${copy.sections.map(([title,content])=>`<section><h3>${esc(title)}</h3><p>${esc(content.replaceAll("Z MEDIA","Z MEDIA"))}</p></section>`).join("")}<button type="button" class="btn wm-legal-back">${UX().close}</button>`;
 }
-function openProfile(){
+function openProfile(section=profileTab){
  if(!currentUser)return;
- const image=avatarUrl(currentProfile?.avatar_path);
+ profileTab=section;
  authBox.hidden=false;
- authContent.innerHTML=`<h2>${UX().profile} ${currentAdmin?verifiedBadge()+` <b>${UX().admin}</b>`:""}</h2><div class="profile-summary">${avatarMarkup(currentProfile?.display_name||UX().defaultAvatar,currentProfile?.avatar_path)}<div><b>${esc(currentProfile?.display_name||"")}</b><p>${esc(currentUser.email||currentUser.phone||"")}</p><small>${new Date(currentUser.created_at).toLocaleDateString(st.lang==="ar"?"ar":"en")}</small></div></div>${currentAdmin?`<a class="btn wm-admin-link" href="admin.html">${UX().adminPanel}</a>`:""}<label>${UX().name}<input id="wm-profile-name" maxlength="80" value="${esc(currentProfile?.display_name||"")}"></label><label>${UX().avatar}<input id="wm-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>${image?`<img class="wm-avatar-preview" src="${esc(image)}" alt="">`:""}<button class="btn" id="wm-profile-save">${UX().save}</button><button class="btn ghost" id="wm-signout">${UX().signOut}</button>`;
+ authContent.innerHTML=`<h2>${UX().profile} ${currentAdmin?verifiedBadge()+` <b>${UX().admin}</b>`:""}</h2><div class="profile-summary">${avatarMarkup(currentProfile?.display_name||UX().defaultAvatar,currentProfile?.avatar_path)}<div><b>${esc(currentProfile?.display_name||"")}</b><p>${esc(currentUser.email||currentUser.phone||"")}</p><small>${new Date(currentUser.created_at).toLocaleDateString(st.lang==="ar"?"ar":"en")}</small></div></div>${currentAdmin?`<a class="btn wm-admin-link" href="admin.html">${UX().adminPanel}</a>`:""}<nav class="wm-profile-tabs" aria-label="${UX().profile}"><button type="button" data-profile-tab="posts" class="${section==="posts"?"active":""}">${UX().posts}</button><button type="button" data-profile-tab="liked" class="${section==="liked"?"active":""}">${UX().likedPosts}</button><button type="button" data-profile-tab="saved" class="${section==="saved"?"active":""}">${UX().savedPosts}</button><button type="button" data-profile-tab="settings" class="${section==="settings"?"active":""}">${UX().accountSettings}</button></nav><div id="wm-profile-content"></div><button class="btn ghost" id="wm-signout">${UX().signOut}</button>`;
+ loadProfileSection();
+}
+function profileArticleList(items,emptyText){
+ if(!items.length)return `<p class="empty">${emptyText}</p>`;
+ return `<div class="wm-profile-posts">${items.map(article=>`<button type="button" class="wm-profile-post" data-profile-article="${esc(article.id)}">${article.img?`<img src="${esc(article.img)}" alt="" loading="lazy">`:""}<span>${esc(article.title)}</span></button>`).join("")}</div>`;
+}
+function loadProfileSection(){
+ const root=$("#wm-profile-content");if(!root)return;
+ const section=profileTab;
+ root.innerHTML=`<p class="empty">${st.lang==="ar"?"جارٍ التحميل…":"Loading…"}</p>`;
+ if(section==="settings"){
+  root.innerHTML=`<label>${UX().name}<input id="wm-profile-name" maxlength="80" value="${esc(currentProfile?.display_name||"")}"></label><label>${UX().avatar}<input id="wm-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>${currentProfile?.avatar_path?`<img class="wm-avatar-preview" src="${esc(avatarUrl(currentProfile.avatar_path))}" alt="">`:""}<button class="btn" id="wm-profile-save">${UX().save}</button><form id="wm-email-form"><h3>${UX().changeEmail}</h3><label>${UX().newEmail}<input name="email" type="email" autocomplete="email" maxlength="254" required></label><p class="wm-profile-hint">${UX().emailVerification}</p><button class="btn" type="submit">${UX().changeEmail}</button></form><form id="wm-password-form"><h3>${UX().changePassword}</h3>${passwordField("password",UX().newPassword,"new-password")}${passwordField("confirm",UX().confirm,"new-password")}<button class="btn" type="submit">${UX().changePassword}</button></form>`;
+  return;
+ }
+ if(section==="liked"){root.innerHTML=profileArticleList(A.filter(article=>article.liked),UX().noLikedPosts);return}
+ if(section==="saved"){root.innerHTML=profileArticleList(A.filter(article=>savedArticleIds.has(article.id)),UX().noSavedPosts);return}
+ root.innerHTML=profileArticleList(A.filter(article=>article.author_id===currentUser?.id),UX().noPosts);
 }
 async function syncAccount(session){
- currentUser=session?.user||null;currentProfile=null;currentAdmin=null;currentLegalConsent=null;
+ currentUser=session?.user||null;currentProfile=null;currentAdmin=null;currentLegalConsent=null;savedArticleIds.clear();
  if(currentUser){
-  const [profileResult,adminResult,consentResult]=await Promise.all([
-   sb.from("wm_profiles").select("display_name,avatar_path,created_at").eq("user_id",currentUser.id).maybeSingle(),
+  let profileResult=await sb.from("wm_profiles").select("display_name,avatar_path,created_at").eq("user_id",currentUser.id).maybeSingle();
+  if(!profileResult.error&&!profileResult.data){
+   const {error}=await sb.rpc("wm_ensure_profile");
+   if(error)toast(error.message);
+   else profileResult=await sb.from("wm_profiles").select("display_name,avatar_path,created_at").eq("user_id",currentUser.id).maybeSingle();
+  }
+  const [adminResult,consentResult]=await Promise.all([
    sb.from("wm_admins").select("user_id,display_name,avatar_path").eq("user_id",currentUser.id).maybeSingle(),
    sb.from("wm_legal_consents").select("terms_accepted_at,privacy_accepted_at,legal_version").eq("user_id",currentUser.id).maybeSingle()
   ]);
@@ -181,6 +226,7 @@ async function resumePendingInteraction(){
  if(!currentUser||!pendingInteraction)return;
  const pending=pendingInteraction;rememberInteraction(null);
  if(pending.kind==="like"){await toggleLike(pending.articleId);return}
+ if(pending.kind==="save"){await toggleSavedPost(pending.articleId);return}
  if(pending.kind==="comment"){
   if(pending.content)await submitPostComment(pending.articleId,pending.content,pending.parentId||null);
   else openReader(pending.articleId,pending.parentId?{focusReply:pending.parentId}:{focusComment:true});
@@ -214,16 +260,20 @@ document.addEventListener("click",async e=>{
  if(!e.target.closest(".language-control")){$("#language-menu").hidden=true;$("#lang").setAttribute("aria-expanded","false")}
  if(!e.target.closest(".category-picker")){$("#category-menu").hidden=true;$("#category-trigger").setAttribute("aria-expanded","false")}
  if(e.target.closest("#account")){if(currentUser){if(hasCurrentLegalConsent())openProfile();else openConsentRequired()}else openAuth("signin");return}
+ const profileTabButton=e.target.closest("[data-profile-tab]");
+ if(profileTabButton){openProfile(profileTabButton.dataset.profileTab);return}
+ const profileArticle=e.target.closest("[data-profile-article]");
+ if(profileArticle){authBox.hidden=true;openReader(profileArticle.dataset.profileArticle);return}
  if(e.target.closest(".wm-close")||e.target===authBox){if(currentUser&&!hasCurrentLegalConsent()){openConsentRequired();return}authBox.hidden=true;return}
  const switchAuth=e.target.closest("#wm-auth-switch");if(switchAuth){openAuth(switchAuth.dataset.mode);return}
  if(e.target.closest("#wm-forgot")){
   const email=authContent.querySelector('[name="email"]')?.value.trim();
   if(!email){toast(st.lang==="ar"?"أدخل بريدك الإلكتروني أولاً.":"Enter your email first.");return}
-  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
-  toast(error?error.message:UX().resetSent);return;
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:new URL(location.pathname,location.origin).href});
+  toast(error?authErrorText(error):UX().resetSent);return;
  }
- const passToggle=e.target.closest(".password-toggle");
- if(passToggle){const input=passToggle.parentElement.querySelector("input");input.type=input.type==="password"?"text":"password";return}
+ const passToggle=e.target.closest("[data-password-toggle]");
+ if(passToggle){const input=passToggle.parentElement.querySelector("input"),visible=input.type==="password";input.type=visible?"text":"password";passToggle.innerHTML=passwordIcon(visible);passToggle.setAttribute("aria-label",visible?UX().hidePassword:UX().showPassword);passToggle.setAttribute("aria-pressed",String(visible));return}
  if(e.target.closest("#wm-signout")){const {error}=await sb.auth.signOut();if(error)toast(error.message);else{authBox.hidden=true;await syncAccount(null)}return}
  if(e.target.closest("#wm-profile-save")){
   const display_name=$("#wm-profile-name").value.trim();if(!display_name){toast(UX().error);return}
@@ -236,6 +286,8 @@ document.addEventListener("click",async e=>{
   if(error){let message=error.message;if(file&&avatar_path!==previousAvatar){const cleanup=await sb.storage.from("wm-media").remove([avatar_path]);if(cleanup.error)message+=` (${cleanup.error.message})`}toast(message);return}
   currentProfile={...currentProfile,display_name,avatar_path};toast(UX().profileSaved);openProfile();text();return;
  }
+ const savePost=e.target.closest("[data-save-post]");
+ if(savePost){e.preventDefault();e.stopPropagation();if(currentUser)await toggleSavedPost(savePost.dataset.savePost);else requireAuth("save",savePost.dataset.savePost);return}
  const like=e.target.closest("[data-like]");
  if(like){e.preventDefault();e.stopPropagation();if(currentUser)await toggleLike(like.dataset.like);else requireAuth("like",like.dataset.like);return}
  const comments=e.target.closest("[data-comments]");
@@ -266,13 +318,25 @@ authBox.addEventListener("submit",async e=>{
   catch(error){toast(error.message||UX().error);openConsentRequired()}
   return;
  }
+ if(e.target.id==="wm-email-form"){
+  e.preventDefault();const email=String(new FormData(e.target).get("email")||"").trim();
+  if(!email||email.toLowerCase()===String(currentUser?.email||"").toLowerCase()){toast(UX().authError);return}
+  const {error}=await sb.auth.updateUser({email},{emailRedirectTo:new URL(location.pathname,location.origin).href});
+  toast(error?authErrorText(error):UX().emailChanged);return;
+ }
+ if(e.target.id==="wm-password-form"){
+  e.preventDefault();const data=new FormData(e.target),password=String(data.get("password")||"");
+  if(password.length<8||password!==String(data.get("confirm")||"")){toast(UX().authError);return}
+  const {error}=await sb.auth.updateUser({password});if(error){toast(authErrorText(error));return}
+  e.target.reset();toast(UX().passwordChanged);return;
+ }
  if(e.target.id!=="wm-auth-form")return;e.preventDefault();
  const data=new FormData(e.target),email=String(data.get("email")||"").trim(),password=String(data.get("password")||""),mode=String(data.get("mode")||"signin"),signUp=mode==="signup";
  if(password.length<8){toast(UX().authError);return}
  if(mode==="recovery"){
   if(password!==String(data.get("confirm")||"")){toast(UX().authError);return}
-  const {error}=await sb.auth.updateUser({password});if(error){toast(error.message);return}
-  authBox.hidden=true;toast(UX().passwordChanged);return;
+  const {error}=await sb.auth.updateUser({password});if(error){toast(authErrorText(error));return}
+  authBox.hidden=true;toast(UX().passwordChanged);if(currentUser)openProfile("settings");return;
  }
  if(!email){toast(UX().authError);return}
  let result;
@@ -281,22 +345,30 @@ authBox.addEventListener("submit",async e=>{
   if(!name||name.length>80||password!==confirmPassword){toast(UX().authError);return}
   if(data.get("legal_consent")!=="on"){toast(UX().consentRequired);return}
   result=await sb.auth.signUp({email,password,options:{data:{display_name:name,legal_consent:true,legal_version:legalVersion},emailRedirectTo:location.origin+location.pathname}});
-  if(result.error){toast(result.error.message);return}
+  if(result.error){toast(authErrorText(result.error));return}
   if(!result.data.session){toast(UX().verifyEmail);openAuth("signin");return}
   toast(UX().registered);
  }else{
   result=await sb.auth.signInWithPassword({email,password});
-  if(result.error){toast(result.error.message);return}
+  if(result.error){toast(authErrorText(result.error));return}
  }
  await syncAccount(result.data.session);await loadNews();
  if(signUp){try{await saveLegalConsent();await syncAccount(result.data.session)}catch(error){toast(error.message||UX().error);openConsentRequired();return}}
  if(!await ensureLegalConsent())return;
- authBox.hidden=true;await resumePendingInteraction();
+ authBox.hidden=true;if(!signUp)toast(UX().loginSuccess);animateBrand();await resumePendingInteraction();
 });
 sb.auth.onAuthStateChange((event,session)=>setTimeout(async()=>{const previous=currentUser?.id;await syncAccount(session);if(event==="PASSWORD_RECOVERY"){openAuth("recovery");return}if(previous!==session?.user?.id){await loadNews();if(session?.user&&!await ensureLegalConsent())return;if(!session)authBox.hidden=true;await resumePendingInteraction()}},0));
 authBox.addEventListener("change",()=>{const input=$("#wm-avatar"),file=input?.files[0];if(!file)return;if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5*1024*1024){toast(UX().uploadError);input.value="";return}const img=$(".wm-avatar-preview");if(img)img.src=URL.createObjectURL(file)});
 /* settings */
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)};
+function animateBrand(){
+ document.querySelectorAll(".brand-wordmark").forEach(element=>{
+  element.classList.remove("login-success");
+  void element.offsetWidth;
+  element.classList.add("login-success");
+  setTimeout(()=>element.classList.remove("login-success"),1000);
+ });
+}
 $("#gear").onclick=()=>$("#panel").classList.add("open");$("#x").onclick=()=>$("#panel").classList.remove("open");
 $("#lang").onclick=()=>{const menu=$("#language-menu"),open=menu.hidden;menu.hidden=!open;$("#lang").setAttribute("aria-expanded",String(open))};
 $("#ths").onclick=e=>{const k=e.target.dataset.k;if(!k)return;st.theme=k;st.p=TH[k][0];st.s=TH[k][1];save();paint();text();buildMap()};
@@ -341,7 +413,15 @@ async function loadNews(){
  categoryRows=categories.data||[];
  newsStats=Object.fromEntries((stats.data||[]).map(s=>[s.id,s]));
  A=(articles.data||[]).map(a=>({...a,cat:a.category_id,au:a.author_name,admin:publicAdmins.find(x=>x.user_id===a.author_id),aiAgent:publicAgents.find(x=>x.id===a.ai_agent_id),br:a.is_breaking,ts:Date.parse(a.published_at||a.created_at),views:a.view_count,img:a.image_path?avatarUrl(a.image_path):"",extraImages:(a.extra_images||[]).map(avatarUrl),videos:(a.video_paths||[]).map(avatarUrl)}));
- if(currentUser&&A.length){const {data,error}=await sb.from("wm_news_likes").select("article_id").eq("user_id",currentUser.id).in("article_id",A.map(a=>a.id));if(error)toast(error.message);else A.forEach(a=>a.liked=(data||[]).some(row=>row.article_id===a.id))}
+ savedArticleIds=new Set();
+ if(currentUser&&A.length){
+  const [likes,saved]=await Promise.all([
+   sb.from("wm_news_likes").select("article_id").eq("user_id",currentUser.id).in("article_id",A.map(a=>a.id)),
+   sb.from("wm_news_saved_posts").select("article_id").eq("user_id",currentUser.id).in("article_id",A.map(a=>a.id))
+  ]);
+  if(likes.error)toast(likes.error.message);else A.forEach(a=>a.liked=(likes.data||[]).some(row=>row.article_id===a.id));
+  if(saved.error)toast(saved.error.message);else savedArticleIds=new Set((saved.data||[]).map(row=>row.article_id));
+ }
  text();
  const target=new URLSearchParams(location.search).get("article");if(target&&A.some(a=>a.id===target))openReader(target);
 }
@@ -357,9 +437,22 @@ async function toggleLike(id){
  if(error){toast(error.message);return}
  newsStats[id]=stats||{id,comment_count:0,like_count:0};updateActionCounts(id);
 }
+async function toggleSavedPost(id){
+ if(!currentUser){requireAuth("save",id);return}
+ if(!hasCurrentLegalConsent()){rememberInteraction({kind:"save",articleId:id});openConsentRequired();return}
+ const isSaved=savedArticleIds.has(id);
+ const result=isSaved
+  ?await sb.from("wm_news_saved_posts").delete().eq("article_id",id).eq("user_id",currentUser.id)
+  :await sb.from("wm_news_saved_posts").insert({article_id:id,user_id:currentUser.id});
+ if(result.error){toast(result.error.message);return}
+ if(isSaved)savedArticleIds.delete(id);else savedArticleIds.add(id);
+ updateActionCounts(id);
+ if(!authBox.hidden&&profileTab==="saved")loadProfileSection();
+}
 function updateActionCounts(id){
  document.querySelectorAll(`[data-like="${CSS.escape(id)}"]`).forEach(button=>{button.innerHTML=`❤️ ${newsStats[id]?.like_count||0}${A.find(a=>a.id===id)?.liked?" ✓":""}`});
  document.querySelectorAll(`[data-comments="${CSS.escape(id)}"]`).forEach(button=>{button.innerHTML=`💬 ${newsStats[id]?.comment_count||0}`});
+ document.querySelectorAll(`[data-save-post="${CSS.escape(id)}"]`).forEach(button=>{const saved=savedArticleIds.has(id);button.textContent=saved?`🔖 ${UX().savedPost}`:"🔖";button.setAttribute("aria-label",saved?UX().unsavePost:UX().savePost)});
  const section=$(`#reader [data-post-comments="${CSS.escape(id)}"]`);if(section){const title=section.querySelector("h2");if(title)title.textContent=`${L().cm} · ${newsStats[id]?.comment_count||0}`}
 }
 async function shareArticle(id){
@@ -379,7 +472,7 @@ addEventListener("scroll",spy,{passive:true});addEventListener("resize",spy);$("
 function openReader(id,options={}){
  const a=A.find(x=>x.id===id);if(!a)return;
  const l=L(),images=a.extraImages.map(src=>`<img class="reader-image" src="${esc(src)}" alt="" loading="lazy" decoding="async">`).join(""),videos=a.videos.map(src=>`<video class="news-video" controls preload="none" src="${esc(src)}"></video>`).join("");
- $("#reader").innerHTML=`<div class="rd"><button class="ib" id="rx" aria-label="${UX().close}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:2">✕</button>${a.img?`<img class="reader-cover" src="${esc(a.img)}" alt="" fetchpriority="high">`:""}<div class="rt"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1])}</span>${a.br?` <span class="tag-b">${l.brk}</span>`:""}<div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><div class="rh">${esc(a.title)}</div><div class="meta">${a.source?`${sourceMarkup(a.source)} · `:""}<span data-reader-views>${a.views||0}</span> ${l.views}</div><div class="rb">${esc(a.body||"")}</div>${images}${videos}<div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}">❤️ ${newsStats[a.id]?.like_count||0}${a.liked?" ✓":""}</button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">🔗</button></div><section class="post-comments" data-post-comments="${esc(a.id)}"><h2>${l.cm} · ${newsStats[a.id]?.comment_count||0}</h2><form class="cm-form post-comment-form" data-comment-form="${esc(a.id)}"><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form><div class="post-comment-list"></div></section></div></div>`;
+ $("#reader").innerHTML=`<div class="rd"><button class="ib" id="rx" aria-label="${UX().close}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:2">✕</button>${a.img?`<img class="reader-cover" src="${esc(a.img)}" alt="" fetchpriority="high">`:""}<div class="rt"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1])}</span>${a.br?` <span class="tag-b">${l.brk}</span>`:""}<div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><div class="rh">${esc(a.title)}</div><div class="meta">${a.source?`${sourceMarkup(a.source)} · `:""}<span data-reader-views>${a.views||0}</span> ${l.views}</div><div class="rb">${esc(a.body||"")}</div>${images}${videos}<div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}">❤️ ${newsStats[a.id]?.like_count||0}${a.liked?" ✓":""}</button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">🔗</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}">${savedArticleIds.has(a.id)?`🔖 ${UX().savedPost}`:"🔖"}</button></div><section class="post-comments" data-post-comments="${esc(a.id)}"><h2>${l.cm} · ${newsStats[a.id]?.comment_count||0}</h2><form class="cm-form post-comment-form" data-comment-form="${esc(a.id)}"><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form><div class="post-comment-list"></div></section></div></div>`;
  $("#reader").hidden=false;
  const panel=$("#reader [data-post-comments]"),commentsReady=loadPostComments(id,panel);
  if(options.focusComment)setTimeout(()=>panel.querySelector("textarea")?.focus({preventScroll:true}),0);
@@ -425,5 +518,8 @@ paint();text();buildMap();draw();
 sb.auth.getSession().then(async({data,error})=>{if(error){toast(error.message);return}await syncAccount(data.session);await loadNews();if(data.session&&!await ensureLegalConsent())return;await resumePendingInteraction()});
 addEventListener("load",()=>setTimeout(()=>$("#loader").classList.add("off"),1200));
 setTimeout(()=>$("#loader").classList.add("off"),2500);
+const authCallbackParams=new URLSearchParams(location.hash.replace(/^#/,""));
+const authCallbackError=authCallbackParams.get("error_code")||authCallbackParams.get("error");
+if(authCallbackError){openAuth("signin");toast(authErrorText({code:authCallbackError,message:authCallbackParams.get("error_description")}))}
 const legalQuery=new URLSearchParams(location.search).get("legal");
 if(legalQuery==="terms"||legalQuery==="privacy"){openAuth("signin");openLegalView(legalQuery);$("#wm-legal-content").dataset.document=legalQuery}
