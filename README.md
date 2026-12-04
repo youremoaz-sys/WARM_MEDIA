@@ -10,7 +10,7 @@ The original site is retained and extended in place. The UI continues to use the
 4. Open `http://localhost:3000`. The Express server serves `index.html`, `profile.html`, `admin.html`, assets, and the authenticated REST API. Without the Supabase environment variables, static pages and `/api/health` still run; authenticated API routes return a JSON 503 until configured.
 5. To check JavaScript syntax, run `npm run check`.
 
-The public news CRUD, comments, likes, and media operations use the Supabase browser SDK with user sessions and database RLS; they do not need privileged server credentials. The Express API intentionally exposes only health, the current user's own profile, and the RLS-protected admin user-list RPC. Requests requiring a user must include that user's Supabase access token. The API uses the publishable key only and does not have a service-role key.
+The public news CRUD, comments, likes, media operations, and admin user list use the Supabase browser SDK with user sessions and database RLS; the user-list RPC checks administrator access in the database. The Express API exposes health, the current user's own profile, and user moderation. Requests requiring a user must include that user's Supabase access token. User blocking additionally requires the server-only service-role key.
 
 ## Supabase SQL and Auth
 
@@ -47,8 +47,15 @@ The public news CRUD, comments, likes, and media operations use the Supabase bro
 ## Express deployment
 
 - Deploy `server.js` on a Node.js host with the project files, run `npm ci` after committing `package-lock.json`, and set the variables in `.env.example` in the host's environment. Keep `.env` private.
-- Serve the frontend from the same Express origin where possible. If a static host such as GitHub Pages serves the UI separately, deploy Express on a Node-capable host, set `CORS_ORIGINS` to the exact static-site origin, and set `<meta name="wm-api-url" content="https://your-api-host">` in `admin.html`. The website's database CRUD still uses Supabase directly under RLS.
+- Serve the frontend from the same Express origin where possible. If a static host such as GitHub Pages serves the UI separately, deploy Express on a Node-capable host, set `CORS_ORIGINS` to the exact static-site origin, and set `<meta name="wm-api-url" content="https://your-api-host">` in `admin.html` for user blocking. The dashboard's user list and database CRUD use Supabase directly under RLS.
 - Set `PORT` to the host-provided port. The API rate-limits requests. The service-role key is only needed server-side for user moderation; never expose it to the browser. Account passwords are handled by Supabase Auth.
+
+### Deploying the API on Render
+
+1. Push this repository to GitHub and create a Render Blueprint from it; Render will use `render.yaml`.
+2. In Render, set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` as private environment values. Do not put secret values in GitHub or in `admin.html`.
+3. After deployment, copy the Render service's `https://….onrender.com` URL. It is different from the GitHub Pages URL.
+4. Set the `wm-api-url` meta tag in `admin.html` to that Render URL, then push the frontend change so GitHub Pages redeploys. The Blueprint already allows the GitHub Pages origin through `CORS_ORIGINS`.
 
 ## Delivered behavior and test limits
 

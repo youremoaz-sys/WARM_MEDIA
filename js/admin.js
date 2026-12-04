@@ -1,7 +1,9 @@
 const $=s=>document.querySelector(s),R=document.documentElement;
 const SUPABASE_URL="https://jntlxhkftcdbepkfppdi.supabase.co",SUPABASE_KEY="sb_publishable_KIyYdrrserJ07BVMm8BDhw_Phb-X7No";
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const API_BASE=document.querySelector('meta[name="wm-api-url"]')?.content.replace(/\/$/,"")||location.origin;
+const configuredApiBase=document.querySelector('meta[name="wm-api-url"]')?.content.trim().replace(/\/$/,"")||"";
+const API_BASE=configuredApiBase||location.origin;
+const apiNeedsConfiguration=!configuredApiBase&&location.hostname.endsWith(".github.io");
 const intro=$("#admin-intro"),ad=$("#ad");
 let resolveIntro;
 const introReady=new Promise(resolve=>{resolveIntro=resolve});
@@ -26,6 +28,9 @@ const apiText=()=>lang==="ar"?{
  unavailable:"Could not reach the server. Check that it is running and try again.",
  failed:"The API request could not be completed."
 };
+const moderationApiText=()=>lang==="ar"
+ ?"حظر المستخدمين يحتاج خادم API منفصلاً. انشر server.js وحدد رابطه في إعداد wm-api-url داخل admin.html."
+ :"User blocking requires a separate API server. Deploy server.js and set its URL in admin.html's wm-api-url.";
 function adminAuthErrorText(error){
  const code=String(error?.code||"").toLowerCase(),message=String(error?.message||"");
  if(["invalid_credentials","user_not_found"].includes(code)||/invalid login credentials/i.test(message))
@@ -86,11 +91,15 @@ async function refreshData(){
   sb.from("wm_site_settings").select("theme,primary_color,secondary_color,legal_version").eq("id",1).maybeSingle()
  ]);
  const fail=news.error||cm.error||catsResult.error||settingsResult.error;if(fail){toast(fail.message);return false}
- const {data:sessionData,error:sessionError}=await sb.auth.getSession();if(sessionError||!sessionData.session){toast(sessionError?.message||L().unauth);return false}
- try{
-  const response=await fetch(`${API_BASE}/api/admin/users`,{headers:{Authorization:`Bearer ${sessionData.session.access_token}`}});
-  const result=await apiResponseJson(response);users=result.users||[];
- }catch(error){toast(apiFetchError(error));return false}
+ const {data:userRows,error:userError}=await sb.rpc("wm_admin_list_users");
+ if(userError){toast(userError.message||L().unauth);return false}
+ const userIds=(userRows||[]).map(user=>user.user_id);
+ const {data:moderationRows,error:moderationError}=userIds.length
+  ?await sb.from("wm_user_moderation").select("user_id").in("user_id",userIds)
+  :{data:[],error:null};
+ if(moderationError){toast(moderationError.message||L().unauth);return false}
+ const blockedUsers=new Set((moderationRows||[]).map(row=>row.user_id));
+ users=(userRows||[]).map(user=>({...user,is_blocked:blockedUsers.has(user.user_id)}));
  articles=news.data||[];comments=cm.data||[];categories=catsResult.data||[];settings=settingsResult.data||settings;return true;
 }
 function render(){
@@ -510,6 +519,7 @@ $("#ad").addEventListener("click",async e=>{
   const blocked=b.dataset.blocked!=="true";
   if(blocked&&b.dataset.blockUser===adminUser.id){toast(L().selfBlock);return}
   if(!confirm(`${blocked?L().block:L().unblock}?`))return;
+  if(apiNeedsConfiguration){toast(moderationApiText());return}
   const {data:sessionData,error:sessionError}=await sb.auth.getSession();if(sessionError||!sessionData.session){toast(sessionError?.message||L().unauth);return}
   try{
    const response=await fetch(`${API_BASE}/api/admin/users/${encodeURIComponent(b.dataset.blockUser)}/block`,{method:"POST",headers:{Authorization:`Bearer ${sessionData.session.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({blocked})});
