@@ -26,10 +26,6 @@ const allowedOrigins = new Set(
     .filter(Boolean),
 );
 
-if (!supabaseUrl || !publishableKey) {
-  throw new Error("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are required.");
-}
-
 app.disable("x-powered-by");
 app.use(
   helmet({
@@ -41,11 +37,7 @@ app.use(
   "/api",
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin)) {
-        callback(null, true);
-        return;
-      }
-      callback(new Error("Origin is not allowed by CORS."));
+      callback(null, !origin || allowedOrigins.has(origin));
     },
     methods: ["GET", "POST", "OPTIONS"],
     allowedHeaders: ["Authorization", "Content-Type"],
@@ -55,9 +47,18 @@ app.use(
     limit: 120,
     standardHeaders: "draft-7",
     legacyHeaders: false,
+    handler(_req, res) {
+      res.status(429).json({ error: "طلبات كثيرة. حاول مجددًا بعد قليل." });
+    },
   }),
 );
 app.use(express.json({ limit: "64kb" }));
+
+function requireSupabaseConfig(res) {
+  if (supabaseUrl && publishableKey) return true;
+  res.status(503).json({ error: "الخادم غير مُعدّ للاتصال بخدمة الحسابات. أضف إعدادات Supabase إلى البيئة." });
+  return false;
+}
 
 function clientForAccessToken(accessToken) {
   return createClient(supabaseUrl, publishableKey, {
@@ -77,6 +78,7 @@ const asyncHandler = (handler) => (req, res, next) => {
 };
 
 const authenticatedClient = asyncHandler(async (req, res, next) => {
+  if (!requireSupabaseConfig(res)) return;
   const authorization = req.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(.+)$/i);
   if (!match) {
@@ -96,7 +98,7 @@ const authenticatedClient = asyncHandler(async (req, res, next) => {
 });
 
 app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok" });
+  res.json({ status: "ok", supabaseConfigured: Boolean(supabaseUrl && publishableKey) });
 });
 
 app.get("/api/me", authenticatedClient, asyncHandler(async (req, res) => {
@@ -107,7 +109,8 @@ app.get("/api/me", authenticatedClient, asyncHandler(async (req, res) => {
     .maybeSingle();
 
   if (error) {
-    res.status(500).json({ error: "Could not load the account profile." });
+    console.error("Profile lookup failed:", error.message);
+    res.status(500).json({ error: "تعذر تحميل بيانات الحساب." });
     return;
   }
   res.json({ user: { id: req.user.id, email: req.user.email }, profile: data });
@@ -117,11 +120,11 @@ app.get("/api/admin/users", authenticatedClient, asyncHandler(async (req, res) =
   const { data, error } = await req.supabase.rpc("wm_admin_list_users");
   if (error) {
     if (error.code === "42501") {
-      res.status(403).json({ error: "Administrator access required." });
+      res.status(403).json({ error: "يلزم تسجيل الدخول بحساب مسؤول." });
       return;
     }
     console.error("Admin user listing failed:", error.message);
-    res.status(500).json({ error: "Could not load the user list." });
+    res.status(500).json({ error: "تعذر تحميل قائمة المستخدمين." });
     return;
   }
   const ids = (data || []).map((user) => user.user_id);
@@ -130,7 +133,7 @@ app.get("/api/admin/users", authenticatedClient, asyncHandler(async (req, res) =
     : { data: [], error: null };
   if (profileError) {
     console.error("Admin profile status listing failed:", profileError.message);
-    res.status(500).json({ error: "Could not load user moderation status." });
+    res.status(500).json({ error: "تعذر تحميل حالة المستخدمين." });
     return;
   }
   const blocked = new Set((profiles || []).map((profile) => profile.user_id));
@@ -140,32 +143,32 @@ app.get("/api/admin/users", authenticatedClient, asyncHandler(async (req, res) =
 app.post("/api/admin/users/:userId/block", authenticatedClient, asyncHandler(async (req, res) => {
   const userId = req.params.userId;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
-    res.status(400).json({ error: "A valid user ID is required." });
+    res.status(400).json({ error: "معرّف المستخدم غير صالح." });
     return;
   }
   if (typeof req.body?.blocked !== "boolean") {
-    res.status(400).json({ error: "The blocked flag must be a boolean." });
+    res.status(400).json({ error: "حالة الحظر المطلوبة غير صالحة." });
     return;
   }
   const { data: isAdmin, error: adminError } = await req.supabase.rpc("wm_is_admin", {
     check_user_id: req.user.id,
   });
   if (adminError || !isAdmin) {
-    res.status(403).json({ error: "Administrator access required." });
+    res.status(403).json({ error: "يلزم تسجيل الدخول بحساب مسؤول." });
     return;
   }
   if (!serviceClient) {
-    res.status(503).json({ error: "User blocking requires SUPABASE_SERVICE_ROLE_KEY on the server." });
+    res.status(503).json({ error: "حظر المستخدمين غير مُعدّ. أضف مفتاح الإدارة إلى بيئة الخادم." });
     return;
   }
   if (req.body.blocked && userId === req.user.id) {
-    res.status(400).json({ error: "You cannot block your own account." });
+    res.status(400).json({ error: "لا يمكنك حظر حسابك الحالي." });
     return;
   }
 
   const { data: target, error: targetError } = await serviceClient.auth.admin.getUserById(userId);
   if (targetError || !target.user) {
-    res.status(404).json({ error: "User not found." });
+    res.status(404).json({ error: "المستخدم غير موجود." });
     return;
   }
   const { data: previousModeration, error: moderationReadError } = await serviceClient
@@ -175,7 +178,7 @@ app.post("/api/admin/users/:userId/block", authenticatedClient, asyncHandler(asy
     .maybeSingle();
   if (moderationReadError) {
     console.error("User moderation lookup failed:", moderationReadError.message);
-    res.status(500).json({ error: "Could not read the user's access status." });
+    res.status(500).json({ error: "تعذرت قراءة حالة وصول المستخدم." });
     return;
   }
   const moderationChange = req.body.blocked
@@ -187,7 +190,7 @@ app.post("/api/admin/users/:userId/block", authenticatedClient, asyncHandler(asy
     : await serviceClient.from("wm_user_moderation").delete().eq("user_id", userId);
   if (moderationChange.error) {
     console.error("User moderation update failed:", moderationChange.error.message);
-    res.status(500).json({ error: "Could not update the user's access status." });
+    res.status(500).json({ error: "تعذر تحديث حالة وصول المستخدم." });
     return;
   }
 
@@ -201,7 +204,7 @@ app.post("/api/admin/users/:userId/block", authenticatedClient, asyncHandler(asy
     const rollbackError = rollback.error;
     if (rollbackError) console.error("User moderation rollback failed:", rollbackError.message);
     console.error("Supabase Auth user moderation failed:", authError.message);
-    res.status(502).json({ error: "Supabase Auth could not update the user's access status." });
+    res.status(502).json({ error: "تعذر تحديث حالة الحساب لدى خدمة المصادقة." });
     return;
   }
   res.json({ user_id: userId, is_blocked: req.body.blocked });
@@ -209,6 +212,9 @@ app.post("/api/admin/users/:userId/block", authenticatedClient, asyncHandler(asy
 
 app.get(["/", "/index.html"], (_req, res) => {
   res.sendFile(path.join(root, "index.html"));
+});
+app.get("/profile.html", (_req, res) => {
+  res.sendFile(path.join(root, "profile.html"));
 });
 app.get("/admin.html", (_req, res) => {
   res.sendFile(path.join(root, "admin.html"));
@@ -238,15 +244,28 @@ app.get("/hm-logo.svg", (_req, res) => {
   res.sendFile(path.join(root, "hm-logo.svg"));
 });
 
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "مسار API غير موجود." });
+});
+
 app.use((error, _req, res, _next) => {
-  if (error.message === "Origin is not allowed by CORS.") {
-    res.status(403).json({ error: "Origin is not allowed." });
-    return;
-  }
   console.error("Request failed:", error.message);
-  res.status(500).json({ error: "The request could not be completed." });
+  if (res.headersSent) return;
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600
+    ? error.status
+    : 500;
+  res.status(status).json({
+    error: status === 400
+      ? "البيانات المرسلة غير صالحة."
+      : status === 413
+        ? "حجم الطلب أكبر من المسموح."
+        : "تعذر إكمال الطلب. حاول مجددًا.",
+  });
 });
 
 app.listen(port, "0.0.0.0", () => {
   console.log(`Z MEDIA listening on port ${port}`);
+  if (!supabaseUrl || !publishableKey) {
+    console.warn("Supabase is not configured; authenticated API routes will return 503.");
+  }
 });

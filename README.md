@@ -7,7 +7,7 @@ The original site is retained and extended in place. The UI continues to use the
 1. Install Node.js 20 or newer.
 2. Copy `.env.example` to `.env` and set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for the project. These are the public Supabase URL and publishable client key; do not use a secret or service-role key.
 3. Run `npm install`, then `npm start`.
-4. Open `http://localhost:3000`. The Express server serves the existing `index.html`, `admin.html`, assets, and the authenticated REST API.
+4. Open `http://localhost:3000`. The Express server serves `index.html`, `profile.html`, `admin.html`, assets, and the authenticated REST API. Without the Supabase environment variables, static pages and `/api/health` still run; authenticated API routes return a JSON 503 until configured.
 5. To check JavaScript syntax, run `npm run check`.
 
 The public news CRUD, comments, likes, and media operations use the Supabase browser SDK with user sessions and database RLS; they do not need privileged server credentials. The Express API intentionally exposes only health, the current user's own profile, and the RLS-protected admin user-list RPC. Requests requiring a user must include that user's Supabase access token. The API uses the publishable key only and does not have a service-role key.
@@ -42,17 +42,18 @@ The public news CRUD, comments, likes, and media operations use the Supabase bro
 
    Replace all example values before running. SQL credentials/passwords are not needed. Administrators may manage the three admin entries in the dashboard; the database enforces the three-account limit and only an existing admin may grant/revoke another admin. Ordinary users cannot grant themselves admin access.
 4. Sign in at `/admin.html`. The dashboard waits for the real Auth session and database role check before revealing protected screens.
+5. User block/unblock actions require `SUPABASE_SERVICE_ROLE_KEY` on the Express server. AI Publisher actions require deploying `supabase/functions/ai-publisher` and configuring its `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `AI_PROVIDER_ENCRYPTION_KEY` secrets.
 
 ## Express deployment
 
 - Deploy `server.js` on a Node.js host with the project files, run `npm ci` after committing `package-lock.json`, and set the variables in `.env.example` in the host's environment. Keep `.env` private.
 - Serve the frontend from the same Express origin where possible. If a static host such as GitHub Pages serves the UI separately, deploy Express on a Node-capable host, set `CORS_ORIGINS` to the exact static-site origin, and set `<meta name="wm-api-url" content="https://your-api-host">` in `admin.html`. The website's database CRUD still uses Supabase directly under RLS.
-- Set `PORT` to the host-provided port. The API rate-limits requests. No service-role key or account password is used by this server.
+- Set `PORT` to the host-provided port. The API rate-limits requests. The service-role key is only needed server-side for user moderation; never expose it to the browser. Account passwords are handled by Supabase Auth.
 
 ## Delivered behavior and test limits
 
 - Locale menu switches Arabic/RTL and English/LTR; the category filter is a dark red/black floating menu.
 - Visitors can search, filter, read, and share published news. Likes, saved posts, and article-specific comments require sign-in; ownership and admin permissions are enforced in RLS.
-- The signed-in profile includes the user's published articles, liked and saved articles, display-name/avatar editing, email change with Supabase verification, password change, and sign-out. Supabase Auth persists its session in browser storage by default.
+- After successful sign-in or registration with an active session, the user is redirected to `profile.html`, which shows their avatar, name, and published articles. The home-page account dialog also retains liked/saved articles, display-name/avatar editing, email change with Supabase verification, password change, and sign-out. Supabase Auth persists its session in browser storage by default.
 - The existing admin page retains its structure and now has a logo intro, password visibility toggle, authenticated news/media/category/comment/user/admin management, and database-derived stats.
 - Browser images are lazy-loaded; videos are deferred until playback. The additive saved-post table and its RLS policies are provisioned by `supabase.sql`. SQL/database end-to-end behavior requires applying the SQL and configuring the Supabase Auth project. Do not claim account, upload, or RLS flows have passed until tested against that configured project.

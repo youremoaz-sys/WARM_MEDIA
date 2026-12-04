@@ -31,7 +31,7 @@ function authErrorText(error){
  if(messages[code])return messages[code][st.lang]||messages[code].en;
  if(/already registered|already exists/i.test(message))return messages.user_already_exists[st.lang]||messages.user_already_exists.en;
  if(/invalid login credentials/i.test(message))return messages.invalid_credentials[st.lang]||messages.invalid_credentials.en;
- return message||UX().error;
+ return UX().authError;
 }
 const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)).join(",");
 function paint(){
@@ -355,7 +355,10 @@ authBox.addEventListener("submit",async e=>{
  await syncAccount(result.data.session);await loadNews();
  if(signUp){try{await saveLegalConsent();await syncAccount(result.data.session)}catch(error){toast(error.message||UX().error);openConsentRequired();return}}
  if(!await ensureLegalConsent())return;
- authBox.hidden=true;if(!signUp)toast(UX().loginSuccess);animateBrand();await resumePendingInteraction();
+ authBox.hidden=true;if(!signUp)toast(UX().loginSuccess);animateBrand();
+ const hadPendingInteraction=Boolean(pendingInteraction);
+ await resumePendingInteraction();
+ if(!hadPendingInteraction)location.assign(new URL("profile.html",location.href).href);
 });
 sb.auth.onAuthStateChange((event,session)=>setTimeout(async()=>{const previous=currentUser?.id;await syncAccount(session);if(event==="PASSWORD_RECOVERY"){openAuth("recovery");return}if(previous!==session?.user?.id){await loadNews();if(session?.user&&!await ensureLegalConsent())return;if(!session)authBox.hidden=true;await resumePendingInteraction()}},0));
 authBox.addEventListener("change",()=>{const input=$("#wm-avatar"),file=input?.files[0];if(!file)return;if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5*1024*1024){toast(UX().uploadError);input.value="";return}const img=$(".wm-avatar-preview");if(img)img.src=URL.createObjectURL(file)});

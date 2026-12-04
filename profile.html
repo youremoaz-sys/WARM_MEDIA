@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="الملف الشخصي في Z MEDIA">
+<title>Z MEDIA — الملف الشخصي</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&family=Space+Grotesk:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css?v=z-media-premium-2">
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="index.html" aria-label="Z MEDIA"><span class="brand-wordmark"><svg class="brand-z" viewBox="0 0 58 56" aria-hidden="true"><path d="M5 7h48L7 47h50"></path></svg><span class="brand-nm">MEDIA</span></span><img class="hm" src="hm-logo.svg" alt="HM"></a>
+    <div class="profile-page-actions">
+      <a class="btn" href="index.html" data-profile-home>الرئيسية</a>
+      <button class="btn" id="profile-signout" type="button">تسجيل الخروج</button>
+    </div>
+  </div>
+</header>
+<main class="wrap profile-page">
+  <h1 id="profile-title">الملف الشخصي</h1>
+  <div id="profile-status" class="empty" role="status">جارٍ تحميل الملف الشخصي…</div>
+  <section id="profile-content" hidden>
+    <div id="profile-summary" class="profile-summary"></div>
+    <h2 id="profile-posts-title">المنشورات</h2>
+    <div id="profile-posts" class="wm-profile-posts"></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.109.0/dist/umd/supabase.js" integrity="sha384-QBRYTjAPttRJE6VS+3BZ2pbh2K1WYNBwquAji9CwlJx1Uwk9QxbOQ5GpBhBoj1xg" crossorigin="anonymous"></script>
+<script src="js/profile.js?v=z-media-premium-2"></script>
+</body>
+</html>

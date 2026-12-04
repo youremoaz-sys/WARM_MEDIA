@@ -17,6 +17,38 @@ const AI=()=>lang==="ar"?{
  tab:"AI Publisher",providers:"AI models",provider:"Model",providerName:"Model name",providerType:"Provider",endpoint:"API endpoint",apiKey:"API key (encrypted at rest)",modelId:"Model ID",enabled:"Enabled",test:"Test connection",save:"Save",newProvider:"Add model",agents:"AI accounts",agentName:"Account name",bio:"Biography",avatar:"Account image",verified:"Verified",active:"Active",allowReplies:"Allow AI replies",settings:"Publishing settings",automatic:"Automatic publishing",dailyLimit:"Daily limit",timezone:"Time zone",days:"Publishing days (1=Mon…7=Sun)",times:"Times (HH:MM, comma separated)",topics:"Topics: slug|Arabic name|English name|sensitive|enabled",language:"Post language",style:"Writing style",length:"Maximum characters",agent:"Publishing account",review:"Require human review",aiReplies:"Allow AI replies",feeds:"RSS sources: name|HTTPS URL|topic slug|enabled",saveSettings:"Save AI settings",manual:"Generate a post with AI",topic:"Topic",schedule:"Optional publish time",generate:"Generate for review/schedule",chat:"AI admin assistant",chatPlaceholder:"Write a command in Arabic or English…",send:"Send",confirm:"Confirm action",cancel:"Cancel",posts:"Scheduled and review posts",logs:"Activity log",status:"Status",approve:"Approve/publish/schedule",delete:"Delete",edit:"Edit",run:"Scheduler status",noAI:"AI Publisher is not configured.",success:"Done",feedDelete:"Delete feed",busy:"Working…"
 };
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)};
+const apiText=()=>lang==="ar"?{
+ invalid:"استجابة غير صالحة من الخادم. تحقق من رابط API وإعدادات الخادم.",
+ unavailable:"تعذر الاتصال بالخادم. تحقق من تشغيله ثم حاول مجددًا.",
+ failed:"تعذر إكمال طلب API."
+}:{
+ invalid:"The server returned an invalid response. Check the API URL and server configuration.",
+ unavailable:"Could not reach the server. Check that it is running and try again.",
+ failed:"The API request could not be completed."
+};
+function adminAuthErrorText(error){
+ const code=String(error?.code||"").toLowerCase(),message=String(error?.message||"");
+ if(["invalid_credentials","user_not_found"].includes(code)||/invalid login credentials/i.test(message))
+  return lang==="ar"?"البريد الإلكتروني أو كلمة المرور غير صحيحة.":"Email or password is incorrect.";
+ if(code==="email_not_confirmed")
+  return lang==="ar"?"يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول.":"Confirm your email address before signing in.";
+ return L().bad;
+}
+async function apiResponseJson(response){
+ const contentType=response.headers.get("content-type")||"";
+ const isJson=/application\/(?:[\w.-]+\+)?json/i.test(contentType);
+ if(!response.ok){
+  if(!isJson)throw new Error(apiText().invalid);
+  let result;
+  try{result=await response.json()}catch{throw new Error(apiText().invalid)}
+  throw new Error(result.error||apiText().failed);
+ }
+ if(!isJson){await response.text();throw new Error(apiText().invalid)}
+ try{return await response.json()}catch{throw new Error(apiText().invalid)}
+}
+function apiFetchError(error){
+ return error instanceof TypeError?apiText().unavailable:(error.message||apiText().failed);
+}
 const logo='<a class="logo" href="index.html" aria-label="Z MEDIA"><span class="brand-wordmark"><svg class="brand-z" viewBox="0 0 58 56" aria-hidden="true"><path d="M5 7h48L7 47h50"></path></svg><span class="brand-nm">MEDIA</span></span><img class="hm" src="hm-logo.svg" alt="HM"></a>';
 const passwordIcon=visible=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>${visible?'<path d="m3 3 18 18"/>':""}</svg>`;
 const pubUrl=path=>path?sb.storage.from("wm-media").getPublicUrl(path).data.publicUrl:"";
@@ -57,8 +89,8 @@ async function refreshData(){
  const {data:sessionData,error:sessionError}=await sb.auth.getSession();if(sessionError||!sessionData.session){toast(sessionError?.message||L().unauth);return false}
  try{
   const response=await fetch(`${API_BASE}/api/admin/users`,{headers:{Authorization:`Bearer ${sessionData.session.access_token}`}});
-  const result=await response.json();if(!response.ok)throw new Error(result.error||L().unauth);users=result.users||[];
- }catch(error){toast(error.message||L().unauth);return false}
+  const result=await apiResponseJson(response);users=result.users||[];
+ }catch(error){toast(apiFetchError(error));return false}
  articles=news.data||[];comments=cm.data||[];categories=catsResult.data||[];settings=settingsResult.data||settings;return true;
 }
 function render(){
@@ -307,7 +339,7 @@ async function saveSubmissionComment(articleId,existingId,content){
  return commentId;
 }
 $("#ad").addEventListener("submit",async e=>{
- if(e.target.id==="login-form"){e.preventDefault();const fd=new FormData(e.target),{error}=await sb.auth.signInWithPassword({email:String(fd.get("email")).trim(),password:String(fd.get("password"))});if(error)toast(error.message);return}
+ if(e.target.id==="login-form"){e.preventDefault();const fd=new FormData(e.target),{error}=await sb.auth.signInWithPassword({email:String(fd.get("email")).trim(),password:String(fd.get("password"))});if(error)toast(adminAuthErrorText(error));return}
  if(e.target.id==="news-form"){e.preventDefault();await saveNews(e.target,e.submitter?.dataset.status||"published");return}
  if(e.target.id==="admin-comment-form"){
   e.preventDefault();const fd=new FormData(e.target),content=String(fd.get("content")||"").trim(),article_id=String(fd.get("article_id")||"");
@@ -481,9 +513,9 @@ $("#ad").addEventListener("click",async e=>{
   const {data:sessionData,error:sessionError}=await sb.auth.getSession();if(sessionError||!sessionData.session){toast(sessionError?.message||L().unauth);return}
   try{
    const response=await fetch(`${API_BASE}/api/admin/users/${encodeURIComponent(b.dataset.blockUser)}/block`,{method:"POST",headers:{Authorization:`Bearer ${sessionData.session.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({blocked})});
-   const result=await response.json();if(!response.ok)throw new Error(result.error||L().unauth);
+   await apiResponseJson(response);
    if(await refreshData())render();
-  }catch(error){toast(error.message||L().unauth)}return;
+  }catch(error){toast(apiFetchError(error))}return;
  }
  if(b.dataset.toggleAdmin){
   const user=users.find(item=>item.user_id===b.dataset.toggleAdmin);if(!user)return;
