@@ -11,9 +11,18 @@ function interactionIcon(name,active=false){
   like:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>',
   comment:'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/>',
   share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.3"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
   save:'<path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4V4.8Z"/>'
  };
  return `<svg class="interaction-icon${active?" active":""}" viewBox="0 0 24 24" aria-hidden="true" fill="${active&&name==="like"?"currentColor":"none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
+}
+function addCopyLinkButtons(root=document){
+ root.querySelectorAll("[data-share]").forEach(share=>{
+  if(share.nextElementSibling?.hasAttribute("data-copy-share"))return;
+  const button=document.createElement("button");button.type="button";button.dataset.copyShare=share.dataset.share;
+  button.setAttribute("aria-label",UX().copyLink);button.title=UX().copyLink;button.innerHTML=interactionIcon("copy");
+  share.after(button);
+ });
 }
 const T={ar:{brk:"عاجل",h1:"العالم كما يحدث، في مكان واحد",sub:"آخر الأخبار والتحليلات من Z MEDIA.",cta:"أحدث الأخبار",latest:"أحدث الأخبار",world:"الأخبار العالمية",cm:"التعليقات",send:"نشر",ph:"اكتب تعليقك…",ft:"© 2026 Z MEDIA. جميع الحقوق محفوظة.",termsLink:"شروط الاستخدام",privacyLink:"سياسة الخصوصية",langLabel:"تغيير اللغة",set:"الإعدادات",c1:"اللون الأساسي",c2:"اللون الثانوي",d3:"الكرة الأرضية ثلاثية الأبعاد",fx:"المؤثرات البصرية",reset:"إعادة الضبط",read:"اقرأ الخبر",reply:"رد",del:"حذف",like:"إعجاب",pin:"مميز",now:"الآن",views:"مشاهدة",language:"تغيير اللغة",nav:["الرئيسية","عاجل","عالمي","محلي","تقنية","اقتصاد","رياضة","تحليلات"],
 th:{red:"أسود وأحمر",gold:"أسود وذهبي",blue:"أسود وأزرق",purple:"بنفسجي داكن",light:"الوضع الفاتح"},saved:"تم الحفظ",noNews:"لا توجد أخبار منشورة بعد.",noCm:"لا توجد تعليقات بعد.",cats:["عالمي","محلي","تقنية","اقتصاد","رياضة","تحليلات"]},
@@ -49,7 +58,7 @@ function paint(){
  R.dataset.theme=st.theme==="light"?"light":"dark";
  $("#p1").value=st.p;$("#p2").value=st.s;$("#t3").checked=st.d3;$("#tf").checked=st.fx;
  R.style.setProperty("--fx",st.fx?1:0);
- $("#globe").style.display=st.d3?"block":"none";
+ $("#globe").style.display=st.d3&&!lowPowerDevice&&!prefersReducedMotion?"block":"none";
  syncGlobeAnimation();
 }
 function text(){
@@ -81,6 +90,7 @@ function text(){
  const S=[...A].sort((x,y)=>y.ts-x.ts).filter(a=>(!newsSearch||`${a.title} ${a.body} ${a.source}`.toLowerCase().includes(newsSearch.toLowerCase()))&&(!newsCategory||String(a.cat)===newsCategory)),Wd=S.filter(a=>a.cat===1),B=S.filter(a=>a.br);
  $("#g1").innerHTML=S.map(card).join("")||`<p class="empty">${l.noNews}</p>`;
  $("#g2").innerHTML=Wd.map(card).join("");$("#world").hidden=!Wd.length;
+ addCopyLinkButtons($("#g1"));addCopyLinkButtons($("#g2"));
  const more=$("#news-load-more");more.hidden=!hasMoreNews;more.textContent=UX().loadMore;
  $("#ticker").hidden=!B.length;$("#tk").textContent=B.map(a=>a.title).join("   •   ");
  tilt();
@@ -197,7 +207,7 @@ function loadProfileSection(){
  const section=profileTab;
  root.innerHTML=`<p class="empty">${st.lang==="ar"?"جارٍ التحميل…":"Loading…"}</p>`;
  if(section==="settings"){
-  root.innerHTML=`<label>${UX().name}<input id="wm-profile-name" maxlength="80" value="${esc(currentProfile?.display_name||"")}"></label><label>${UX().avatar}<input id="wm-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><img class="wm-avatar-preview" src="${avatarPreviewUrl?esc(avatarPreviewUrl):esc(avatarUrl(currentProfile?.avatar_path))}" alt="" ${avatarPreviewUrl||currentProfile?.avatar_path?"":"hidden"}><button class="btn" id="wm-profile-save">${UX().save}</button><form id="wm-email-form"><h3>${UX().changeEmail}</h3><label>${UX().newEmail}<input name="email" type="email" autocomplete="email" maxlength="254" required></label><p class="wm-profile-hint">${UX().emailVerification}</p><button class="btn" type="submit">${UX().changeEmail}</button></form><form id="wm-password-form"><h3>${UX().changePassword}</h3>${passwordField("password",UX().newPassword,"new-password")}${passwordField("confirm",UX().confirm,"new-password")}<button class="btn" type="submit">${UX().changePassword}</button></form>`;
+  root.innerHTML=`<label>${UX().name}<input id="wm-profile-name" maxlength="80" value="${esc(currentProfile?.display_name||"")}"></label><label class="wm-file-picker"><span class="wm-file-picker-icon" aria-hidden="true">＋</span><span>${st.lang==="ar"?"إضافة صورة":"Add image"} · ${UX().avatar}</span><input id="wm-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><img class="wm-avatar-preview" src="${avatarPreviewUrl?esc(avatarPreviewUrl):esc(avatarUrl(currentProfile?.avatar_path))}" alt="" ${avatarPreviewUrl||currentProfile?.avatar_path?"":"hidden"}><button class="btn ghost" type="button" data-cancel-avatar hidden>${st.lang==="ar"?"إلغاء الصورة المحددة":"Cancel selected image"}</button><button class="btn" id="wm-profile-save">${UX().save}</button><form id="wm-email-form"><h3>${UX().changeEmail}</h3><label>${UX().newEmail}<input name="email" type="email" autocomplete="email" maxlength="254" required></label><p class="wm-profile-hint">${UX().emailVerification}</p><button class="btn" type="submit">${UX().changeEmail}</button></form><form id="wm-password-form"><h3>${UX().changePassword}</h3>${passwordField("password",UX().newPassword,"new-password")}${passwordField("confirm",UX().confirm,"new-password")}<button class="btn" type="submit">${UX().changePassword}</button></form>`;
   return;
  }
  if(section==="liked"){root.innerHTML=profileArticleList(A.filter(article=>article.liked),UX().noLikedPosts);return}
@@ -268,6 +278,8 @@ async function resumePendingInteraction(){
 }
 document.addEventListener("click",async e=>{
  if(e.target.closest("#news-load-more")){await loadMoreNews();return}
+ const closeComments=e.target.closest("[data-close-comments]");
+ if(closeComments){closeComments.closest(".post-comments")?.classList.remove("comments-sheet");$("#reader [data-comments]")?.setAttribute("aria-expanded","false");return}
  const loadReplies=e.target.closest("[data-load-replies]");
  if(loadReplies){await loadMoreReplies(loadReplies);return}
  const hideReplies=e.target.closest("[data-hide-replies]");
@@ -310,6 +322,12 @@ document.addEventListener("click",async e=>{
  const passToggle=e.target.closest("[data-password-toggle]");
  if(passToggle){const input=passToggle.parentElement.querySelector("input"),visible=input.type==="password";input.type=visible?"text":"password";passToggle.innerHTML=passwordIcon(visible);passToggle.setAttribute("aria-label",visible?UX().hidePassword:UX().showPassword);passToggle.setAttribute("aria-pressed",String(visible));return}
  if(e.target.closest("#wm-signout")){const {error}=await sb.auth.signOut();if(error)toast(error.message);else{authBox.hidden=true;await syncAccount(null)}return}
+ if(e.target.closest("[data-cancel-avatar]")){
+  const input=$("#wm-avatar"),preview=$(".wm-avatar-preview");input.value="";
+  if(avatarPreviewUrl)URL.revokeObjectURL(avatarPreviewUrl);avatarPreviewUrl=null;
+  preview.src=avatarUrl(currentProfile?.avatar_path);preview.hidden=!currentProfile?.avatar_path;
+  e.target.closest("[data-cancel-avatar]").hidden=true;return;
+ }
  if(e.target.closest("#wm-profile-save")){
   const display_name=$("#wm-profile-name").value.trim();if(!display_name){toast(UX().error);return}
   const previousAvatar=currentProfile?.avatar_path||null;let avatar_path=previousAvatar;const file=$("#wm-avatar").files[0];
@@ -339,10 +357,9 @@ document.addEventListener("click",async e=>{
  const comments=e.target.closest("[data-comments]");
  if(comments){
   e.preventDefault();e.stopPropagation();
-  const root=comments.closest(".card")?.querySelector(`[data-post-comments="${CSS.escape(comments.dataset.comments)}"]`);
-  if(!root)return;
-  root.hidden=!root.hidden;comments.setAttribute("aria-expanded",String(!root.hidden));
-  if(!root.hidden){await loadPostComments(comments.dataset.comments,root);await watchPostComments(comments.dataset.comments,root)}
+  const root=comments.closest("#reader")?.querySelector(".post-comments");
+  if(root){const open=!root.classList.contains("comments-sheet");root.classList.toggle("comments-sheet",open);comments.setAttribute("aria-expanded",String(open));return}
+  openReader(comments.dataset.comments,{openComments:true});
   return;
  }
  const editComment=e.target.closest("[data-edit-comment]");
@@ -361,6 +378,8 @@ document.addEventListener("click",async e=>{
   if(statsError)toast(statsError.message);else newsStats[id]=data||{id,comment_count:0,like_count:0};
   await loadPostComments(id,root);updateActionCounts(id);toast(UX().commentDeleted);return;
  }
+ const copyShare=e.target.closest("[data-copy-share]");
+ if(copyShare){e.preventDefault();e.stopPropagation();await copyArticleLink(copyShare.dataset.copyShare);return}
  const share=e.target.closest("[data-share]");if(share){e.preventDefault();e.stopPropagation();shareArticle(share.dataset.share);return}
 });
 authBox.addEventListener("submit",async e=>{
@@ -414,7 +433,7 @@ authBox.addEventListener("submit",async e=>{
  if(!hadPendingInteraction)openProfile();
 });
 sb.auth.onAuthStateChange((event,session)=>setTimeout(async()=>{const previous=currentUser?.id;await syncAccount(session);if(event==="PASSWORD_RECOVERY"){openAuth("recovery");return}if(previous!==session?.user?.id){await loadNews();if(session?.user&&!await ensureLegalConsent())return;if(!session)authBox.hidden=true;await resumePendingInteraction()}},0));
-authBox.addEventListener("change",()=>{const input=$("#wm-avatar"),file=input?.files[0];if(!file)return;if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5*1024*1024){toast(UX().uploadError);input.value="";return}if(avatarPreviewUrl)URL.revokeObjectURL(avatarPreviewUrl);avatarPreviewUrl=URL.createObjectURL(file);const img=$(".wm-avatar-preview");if(img){img.src=avatarPreviewUrl;img.hidden=false}});
+authBox.addEventListener("change",()=>{const input=$("#wm-avatar"),file=input?.files[0];if(!file)return;if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5*1024*1024){toast(UX().uploadError);input.value="";return}if(avatarPreviewUrl)URL.revokeObjectURL(avatarPreviewUrl);avatarPreviewUrl=URL.createObjectURL(file);const img=$(".wm-avatar-preview"),cancel=authContent.querySelector("[data-cancel-avatar]");if(img){img.src=avatarPreviewUrl;img.hidden=false}if(cancel)cancel.hidden=false});
 /* settings */
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)};
 function animateBrand(){
@@ -434,7 +453,8 @@ $("#rs").onclick=()=>{st={lang:st.lang,theme:"red",p:TH.red[0],s:TH.red[1],d3:tr
 /* globe: orthographic projection, graticule + news hubs + moving arcs */
 const cv=$("#globe"),g=cv.getContext("2d");let W,H,rot=0,globeFrame=0;
 const prefersReducedMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
-const lowPowerDevice=(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||navigator.connection?.saveData===true;
+const lowPowerDevice=(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||(navigator.deviceMemory&&navigator.deviceMemory<=2)||navigator.connection?.saveData===true;
+if(lowPowerDevice||prefersReducedMotion)R.classList.add("low-power");
 const hubs=[[40.7,-74],[51.5,-.1],[25.2,55.3],[35.7,139.7],[-33.9,151.2],[30,31.2],[-23.5,-46.6],[28.6,77.2],[55.7,37.6],[1.35,103.8]];
 const arcs=[[0,1],[1,2],[2,3],[3,4],[5,1],[0,6],[7,9],[8,1]];
 function rs(){const d=Math.min(devicePixelRatio||1,innerWidth<700?1:1.5);W=cv.width=innerWidth*d;H=cv.height=innerHeight*d;syncGlobeAnimation()}
@@ -455,8 +475,9 @@ function draw(){
  if(animate)rot+=.0025}
  if(animate)globeFrame=requestAnimationFrame(draw)}
 function syncGlobeAnimation(){
- if(st.d3&&!document.hidden&&!globeFrame)globeFrame=requestAnimationFrame(draw);
- else if((!st.d3||document.hidden)&&globeFrame){cancelAnimationFrame(globeFrame);globeFrame=0}
+ const shouldRun=st.d3&&!lowPowerDevice&&!prefersReducedMotion&&!document.hidden;
+ if(shouldRun&&!globeFrame)globeFrame=requestAnimationFrame(draw);
+ else if(!shouldRun&&globeFrame){cancelAnimationFrame(globeFrame);globeFrame=0}
 }
 document.addEventListener("visibilitychange",syncGlobeAnimation);
 let A=[];
@@ -494,8 +515,28 @@ async function loadNewsData(){
   if(likes.error)toast(likes.error.message);else A.forEach(a=>a.liked=(likes.data||[]).some(row=>row.article_id===a.id));
   if(saved.error)toast(saved.error.message);else savedArticleIds=new Set((saved.data||[]).map(row=>row.article_id));
  }
+ const target=new URLSearchParams(location.search).get("article");
+ if(target&&!A.some(article=>article.id===target)){
+  const {data:article,error}=await sb.from("wm_news_articles").select("*").eq("id",target).eq("status","published").maybeSingle();
+  if(error)toast(error.message);
+  else if(article){
+   const directArticle=mapArticle(article);A.unshift(directArticle);
+   const [directStats,directLike,directSaved]=await Promise.all([
+    sb.from("wm_news_stats").select("id,comment_count,like_count").eq("id",target).maybeSingle(),
+    currentUser?sb.from("wm_news_likes").select("article_id").eq("user_id",currentUser.id).eq("article_id",target).maybeSingle():Promise.resolve({data:null,error:null}),
+    currentUser?sb.from("wm_news_saved_posts").select("article_id").eq("user_id",currentUser.id).eq("article_id",target).maybeSingle():Promise.resolve({data:null,error:null})
+   ]);
+   const directError=directStats.error||directLike.error||directSaved.error;
+   if(directError)toast(directError.message);
+   else{
+    newsStats[target]=directStats.data||{id:target,comment_count:0,like_count:0};
+    directArticle.liked=Boolean(directLike.data);
+    if(directSaved.data)savedArticleIds.add(target);
+   }
+  }
+ }
  text();
- const target=new URLSearchParams(location.search).get("article");if(target&&A.some(a=>a.id===target))openReader(target);
+ if(target&&A.some(a=>a.id===target))openReader(target);
 }
 function loadNews(){
  if(!newsLoadPromise)newsLoadPromise=loadNewsData().finally(()=>{newsLoadPromise=null});
@@ -509,7 +550,7 @@ async function loadMoreNews(){
    .order("published_at",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false})
    .range(newsOffset,newsOffset+39);
   if(error)throw error;
-  const page=(rows||[]).map(mapArticle),ids=page.map(article=>article.id);
+  const page=(rows||[]).map(mapArticle).filter(article=>!A.some(existing=>existing.id===article.id)),ids=page.map(article=>article.id);
   if(ids.length){
    const [stats,likes,saved]=await Promise.all([
     sb.from("wm_news_stats").select("id,comment_count,like_count").in("id",ids),
@@ -522,7 +563,7 @@ async function loadMoreNews(){
    page.forEach(article=>article.liked=likedIds.has(article.id));
    (saved.data||[]).forEach(item=>savedArticleIds.add(item.article_id));
   }
-  A.push(...page);newsOffset+=page.length;hasMoreNews=page.length===40;text();
+  A.push(...page);newsOffset+=(rows||[]).length;hasMoreNews=(rows||[]).length===40;text();
  }catch(error){toast(error.message||UX().error)}
  finally{newsPageBusy=false;button.disabled=false}
 }
@@ -585,12 +626,25 @@ async function recordArticleView(article){
 }
 async function shareArticle(id){
  const article=A.find(a=>a.id===id);if(!article)return;
- const url=new URL(location.href);url.searchParams.set("article",id);url.hash="";
+ const url=articleShareUrl(id);
  try{
   if(navigator.share){await navigator.share({title:article.title,text:article.title,url:url.href});return}
   if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url.href);toast(UX().copied);return}
   prompt(UX().copyLink,url.href);
  }catch(error){if(error.name!=="AbortError")toast(error.message||UX().error)}
+}
+function articleShareUrl(id){
+ const publicUrl=$('meta[name="wm-public-url"]')?.content.trim();
+ const url=publicUrl?new URL("/",publicUrl):new URL(location.href);
+ url.searchParams.set("article",id);url.hash="";
+ return url;
+}
+async function copyArticleLink(id){
+ const url=articleShareUrl(id).href;
+ try{
+  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);toast(UX().copied);return}
+  prompt(UX().copyLink,url);
+ }catch(error){toast(error.message||UX().error)}
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function mv(i){const b=$("#bnav"),it=[...b.querySelectorAll("a,button")],t=it[i],p=b.querySelector(".pill");if(!t||!p||!t.offsetWidth)return;it.forEach(x=>x.classList.toggle("on",x===t));p.style.width=t.offsetWidth+"px";p.style.transform=`translateX(${t.offsetLeft}px)`}
@@ -600,8 +654,9 @@ addEventListener("scroll",spy,{passive:true});addEventListener("resize",spy);$("
 function openReader(id,options={}){
  const a=A.find(x=>x.id===id);if(!a)return;
  const l=L(),images=a.extraImages.map(src=>`<img class="reader-image" src="${esc(src)}" alt="" loading="lazy" decoding="async">`).join(""),videos=a.videos.map(src=>`<video class="news-video" controls preload="none" src="${esc(src)}"></video>`).join("");
- $("#reader").innerHTML=`<div class="rd"><button class="ib" id="rx" aria-label="${UX().close}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:2">✕</button>${a.img?`<img class="reader-cover" src="${esc(a.img)}" alt="" fetchpriority="high">`:""}<div class="rt"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1])}</span>${a.br?` <span class="tag-b">${l.brk}</span>`:""}<div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><div class="rh">${esc(a.title)}</div><div class="meta">${a.source?`${sourceMarkup(a.source)} · `:""}<span data-reader-views>${a.views||0}</span> ${l.views}</div><div class="rb">${esc(a.body||"")}</div>${images}${videos}<div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}" aria-pressed="${Boolean(a.liked)}">${interactionIcon("like",Boolean(a.liked))}<span>${newsStats[a.id]?.like_count||0}</span></button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">${interactionIcon("share")}</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}" aria-pressed="${savedArticleIds.has(a.id)}">${interactionIcon("save",savedArticleIds.has(a.id))}<span>${savedArticleIds.has(a.id)?UX().savedPost:UX().savePost}</span></button></div><section class="post-comments" data-post-comments="${esc(a.id)}"><h2>${l.cm} · ${newsStats[a.id]?.comment_count||0}</h2><form class="cm-form post-comment-form" data-comment-form="${esc(a.id)}"><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form><div class="post-comment-list"></div></section></div></div>`;
- $("#reader").hidden=false;
+ const commentsCount=newsStats[a.id]?.comment_count||0,commentSheet=options.openComments?" comments-sheet":"";
+ $("#reader").innerHTML=`<div class="rd"><button class="ib" id="rx" aria-label="${UX().close}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:2">✕</button>${a.img?`<img class="reader-cover" src="${esc(a.img)}" alt="" fetchpriority="high">`:""}<div class="rt"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1])}</span>${a.br?` <span class="tag-b">${l.brk}</span>`:""}<div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><div class="rh">${esc(a.title)}</div><div class="meta">${a.source?`${sourceMarkup(a.source)} · `:""}<span data-reader-views>${a.views||0}</span> ${l.views}</div><div class="rb">${esc(a.body||"")}</div>${images}${videos}<div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}" aria-pressed="${Boolean(a.liked)}">${interactionIcon("like",Boolean(a.liked))}<span>${newsStats[a.id]?.like_count||0}</span></button><button type="button" data-comments="${esc(a.id)}" aria-label="${UX().comments}" aria-expanded="${Boolean(options.openComments)}">${interactionIcon("comment")}<span>${commentsCount}</span></button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">${interactionIcon("share")}</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}" aria-pressed="${savedArticleIds.has(a.id)}">${interactionIcon("save",savedArticleIds.has(a.id))}<span>${savedArticleIds.has(a.id)?UX().savedPost:UX().savePost}</span></button></div><section class="post-comments${commentSheet}" data-post-comments="${esc(a.id)}"><header class="comments-sheet-head"><div class="sheet-grab" aria-hidden="true"></div><div class="comment-post-preview">${a.img?`<img src="${esc(a.img)}" alt="" loading="lazy" decoding="async">`:""}<div><b>${esc(a.title)}</b><span>${esc(a.admin?.display_name||a.au||"Z MEDIA")}</span></div><button type="button" class="ib" data-close-comments aria-label="${UX().close}">✕</button></div><h2>${l.cm} · ${commentsCount}</h2></header><div class="post-comment-list"></div><form class="cm-form post-comment-form" data-comment-form="${esc(a.id)}"><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form></section></div></div>`;
+ $("#reader").hidden=false;addCopyLinkButtons($("#reader"));
  const panel=$("#reader [data-post-comments]"),commentsReady=loadPostComments(id,panel);
  watchPostComments(id,panel);
  if(options.focusComment)setTimeout(()=>panel.querySelector("textarea")?.focus({preventScroll:true}),0);

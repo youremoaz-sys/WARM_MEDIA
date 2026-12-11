@@ -1,4 +1,5 @@
 import path from "node:path";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -6,6 +7,7 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { createClient } from "@supabase/supabase-js";
+import WebSocket from "ws";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(root, ".env") });
@@ -14,9 +16,16 @@ const port = Number(process.env.PORT || 3000);
 const supabaseUrl = process.env.SUPABASE_URL;
 const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const sharingClient = supabaseUrl && publishableKey
+  ? createClient(supabaseUrl, publishableKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+      realtime: { transport: WebSocket },
+    })
+  : null;
 const serviceClient = supabaseUrl && serviceRoleKey
   ? createClient(supabaseUrl, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
+      realtime: { transport: WebSocket },
     })
   : null;
 const allowedOrigins = new Set(
@@ -27,6 +36,7 @@ const allowedOrigins = new Set(
 );
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 app.use(
   helmet({
     contentSecurityPolicy: false,
@@ -67,6 +77,7 @@ function clientForAccessToken(accessToken) {
       detectSessionInUrl: false,
       persistSession: false,
     },
+    realtime: { transport: WebSocket },
     global: {
       headers: { Authorization: `Bearer ${accessToken}` },
     },
@@ -76,6 +87,37 @@ function clientForAccessToken(accessToken) {
 const asyncHandler = (handler) => (req, res, next) => {
   Promise.resolve(handler(req, res, next)).catch(next);
 };
+
+function escapeAttribute(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+}
+
+function replaceMeta(html, attribute, key, value) {
+  const pattern = new RegExp(`(<meta\\s+${attribute}="${key}"\\s+content=")[^"]*(")`);
+  return html.replace(pattern, (_match, prefix, suffix) => `${prefix}${escapeAttribute(value)}${suffix}`);
+}
+
+function articleDescription(article) {
+  const body = String(article.body || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return (body || article.title || "Z MEDIA").slice(0, 200);
+}
+
+function articlePermalink(origin, articleId) {
+  const url = new URL("/", origin);
+  url.searchParams.set("article", articleId);
+  return url.href;
+}
+
+const indexHtml = readFile(path.join(root, "index.html"), "utf8");
 
 const authenticatedClient = asyncHandler(async (req, res, next) => {
   if (!requireSupabaseConfig(res)) return;
@@ -210,9 +252,52 @@ app.post("/api/admin/users/:userId/block", authenticatedClient, asyncHandler(asy
   res.json({ user_id: userId, is_blocked: req.body.blocked });
 }));
 
-app.get(["/", "/index.html"], (_req, res) => {
-  res.sendFile(path.join(root, "index.html"));
-});
+app.get(["/", "/index.html"], asyncHandler(async (req, res) => {
+  let html = await indexHtml;
+  const origin = (process.env.PUBLIC_SITE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
+  const articleId = typeof req.query.article === "string" ? req.query.article : "";
+  let title = "Z MEDIA";
+  let description = "Z MEDIA — الأخبار والتحليلات كما تحدث.";
+  let image = new URL("/og-image.jpg", origin).href;
+  let permalink = new URL("/", origin).href;
+  let pageType = "website";
+
+  if (articleId && sharingClient) {
+    const { data: article, error } = await sharingClient
+      .from("wm_news_articles")
+      .select("id,title,body,image_path")
+      .eq("id", articleId)
+      .eq("status", "published")
+      .maybeSingle();
+    if (error) {
+      console.error("Article metadata lookup failed:", error.message);
+    } else if (article) {
+      title = `${article.title} | Z MEDIA`;
+      description = articleDescription(article);
+      image = article.image_path
+        ? sharingClient.storage.from("wm-media").getPublicUrl(article.image_path).data.publicUrl
+        : image;
+      permalink = articlePermalink(origin, article.id);
+      pageType = "article";
+    } else {
+      res.status(404);
+    }
+  }
+
+  html = replaceMeta(html, "property", "og:title", title);
+  html = replaceMeta(html, "property", "og:description", description);
+  html = replaceMeta(html, "property", "og:type", pageType);
+  html = replaceMeta(html, "property", "og:url", permalink);
+  html = replaceMeta(html, "property", "og:image", image);
+  html = replaceMeta(html, "property", "og:image:alt", title);
+  html = replaceMeta(html, "name", "twitter:title", title);
+  html = replaceMeta(html, "name", "twitter:description", description);
+  html = replaceMeta(html, "name", "twitter:image", image);
+  html = html.replace(/(<link rel="canonical" href=")[^"]*(")/, (_match, prefix, suffix) => `${prefix}${escapeAttribute(permalink)}${suffix}`);
+  html = html.replace(/(<meta name="wm-public-url" content=")[^"]*(")/, (_match, prefix, suffix) => `${prefix}${escapeAttribute(origin)}${suffix}`);
+  res.set("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=3600");
+  res.type("html").send(html);
+}));
 app.get("/profile.html", (_req, res) => {
   res.sendFile(path.join(root, "profile.html"));
 });
@@ -242,6 +327,12 @@ app.use(
 );
 app.get("/hm-logo.svg", (_req, res) => {
   res.sendFile(path.join(root, "hm-logo.svg"));
+});
+app.get("/og-image.jpg", (_req, res) => {
+  res.sendFile(path.join(root, "og-image.jpg"));
+});
+app.get("/favicon.png", (_req, res) => {
+  res.sendFile(path.join(root, "favicon.png"));
 });
 
 app.use("/api", (_req, res) => {

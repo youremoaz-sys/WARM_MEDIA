@@ -47,15 +47,23 @@ The public news CRUD, comments, likes, media operations, and admin user list use
 ## Express deployment
 
 - Deploy `server.js` on a Node.js host with the project files, run `npm ci` after committing `package-lock.json`, and set the variables in `.env.example` in the host's environment. Keep `.env` private.
-- Serve the frontend from the same Express origin where possible. If a static host such as GitHub Pages serves the UI separately, deploy Express on a Node-capable host, set `CORS_ORIGINS` to the exact static-site origin, and set `<meta name="wm-api-url" content="https://your-api-host">` in `admin.html` for user blocking. The dashboard's user list and database CRUD use Supabase directly under RLS.
+- Set `PUBLIC_SITE_URL` to the canonical public origin (for example `https://zmedia.example`). The Node server uses it for canonical and Open Graph URLs; if omitted, it uses the incoming request origin.
+- Serve the frontend from the same Express origin where possible. If a static host such as GitHub Pages serves the UI separately, deploy Express on a Node-capable host, set `CORS_ORIGINS` to the exact static-site origin, set `<meta name="wm-api-url" content="https://your-api-host">` in `admin.html` for user blocking, and set `wm-public-url` in `index.html` to the Express public origin so shared post links resolve to server-rendered metadata. Add that origin to Supabase Auth's allowed redirect URLs.
 - Set `PORT` to the host-provided port. The API rate-limits requests. The service-role key is only needed server-side for user moderation; never expose it to the browser. Account passwords are handled by Supabase Auth.
+
+### Post sharing and database safety
+
+- The home page includes standard Open Graph and Twitter metadata plus the Z MEDIA favicon/social image. When Express serves `/?article=<uuid>`, it reads that published article from Supabase and returns article-specific title, description, canonical URL, and public Storage image in the HTML response, before browser JavaScript runs. Keep the public website on this Node server (or proxy its root requests through it) for per-post previews; a static-only host cannot generate dynamic per-article metadata.
+- A shared post URL keeps the article UUID in the `article` query parameter. The browser loads that exact published row even when it is older than the first paginated page.
+- `supabase.sql` already defines persistent comments, unique per-user post likes (`wm_news_likes` primary key on article/user), comment and post statistics, RLS permissions, storage, and optional comments Realtime enrollment. No new SQL schema is required for these UI changes.
+- The SQL setup is intentionally additive and preserves existing users, posts, and comments. Do not drop/recreate the database to install it; a reset would permanently erase accounts, posts, likes, comments, and media references.
 
 ### Deploying the API on Render
 
 1. Push this repository to GitHub and create a Render Blueprint from it; Render will use `render.yaml`.
-2. In Render, set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` as private environment values. Do not put secret values in GitHub or in `admin.html`.
+2. In Render, set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_SITE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` as environment values. Keep the service-role key private; do not put it in GitHub or `admin.html`.
 3. After deployment, copy the Render service's `https://….onrender.com` URL. It is different from the GitHub Pages URL.
-4. Set the `wm-api-url` meta tag in `admin.html` to that Render URL, then push the frontend change so GitHub Pages redeploys. The Blueprint already allows the GitHub Pages origin through `CORS_ORIGINS`.
+4. Set the `wm-api-url` meta tag in `admin.html` and the `wm-public-url` meta tag in `index.html` to that Render URL, then push the frontend change so GitHub Pages redeploys. Shared post URLs will then open on Express, where their Open Graph metadata is generated. The Blueprint already allows the GitHub Pages origin through `CORS_ORIGINS`.
 
 ## Delivered behavior and test limits
 
