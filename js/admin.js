@@ -8,6 +8,9 @@ const intro=$("#admin-intro"),ad=$("#ad");
 let resolveIntro;
 const introReady=new Promise(resolve=>{resolveIntro=resolve});
 setTimeout(()=>{intro.classList.add("intro-leave");setTimeout(()=>{intro.hidden=true;resolveIntro()},600)},1450);
+let previewUrls=[];
+function clearPreviewUrls(){previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[]}
+function previewUrl(file){const url=URL.createObjectURL(file);previewUrls.push(url);return url}
 const T={ar:{login:"دخول لوحة الإدارة",email:"البريد الإلكتروني",password:"كلمة المرور",enter:"دخول",bad:"هذا الحساب لا يملك صلاحية الإدارة.",art:"الأخبار",cm:"إدارة التعليقات",users:"المستخدمون",cats:"التصنيفات",files:"الملفات",settings:"إعدادات الموقع",new:"خبر جديد",edit:"تعديل",title:"عنوان الخبر",au:"اسم الكاتب",body:"نص الخبر",img:"الصورة الرئيسية",br:"خبر عاجل",save:"حفظ الخبر",draft:"حفظ كمسودة",source:"المصدر أو الجهة المرسلة",extras:"صور إضافية",videos:"فيديوهات",submissionComment:"تعليق المنشور",adminComment:"إضافة تعليق باسم المسؤول",detach:"إزالة من المنشور",noFiles:"لا توجد ملفات.",unassigned:"غير مرتبط بخبر",commentTooLong:"يجب ألا يتجاوز التعليق 300 حرف.",need:"اكتب عنوان الخبر ونصه",exit:"العودة للموقع",noNews:"لا توجد أخبار.",noCm:"لا توجد تعليقات.",del:"حذف",saved:"تم الحفظ",out:"خروج",nA:"الأخبار",nB:"المستخدمون",nC:"التعليقات",views:"المشاهدات",sure:"متأكد من الحذف؟",catsList:["عالمي","محلي","تقنية","اقتصاد","رياضة","تحليلات"],panel:"لوحة الإدارة",publish:"نشر",name:"اسم التصنيف",add:"إضافة",draftLabel:"مسودة",published:"منشور",media:"صورة أو فيديو غير مدعوم أو تجاوز حجم 100MB.",unauth:"سجّل الدخول بحساب مسؤول مُعتمد.",admin:"Admin",verified:"موثّق",category:"التصنيف",status:"الحالة",makeAdmin:"تعيين مسؤول",removeAdmin:"إزالة صلاحية المسؤول",adminLimit:"الحد الأعلى ثلاثة مسؤولين",showPassword:"إظهار كلمة المرور",hidePassword:"إخفاء كلمة المرور",block:"حظر",unblock:"إلغاء الحظر",blocked:"محظور",active:"نشط",profileSettings:"تحديث ملف المسؤول",theme:"الثيم العام",primary:"اللون الأساسي",secondary:"اللون الثانوي",legalVersion:"إصدار الشروط والخصوصية",saveSettings:"حفظ الإعدادات",commentPlaceholder:"اكتب التعليق (حتى 300 حرف)",selfBlock:"لا يمكنك حظر حسابك الحالي."},
 en:{login:"Admin sign in",email:"Email",password:"Password",enter:"Sign in",bad:"This account is not an administrator.",art:"Articles",cm:"Comments",users:"Users",cats:"Categories",files:"Files",settings:"Site settings",new:"New article",edit:"Edit",title:"Headline",au:"Author name",body:"Article text",img:"Cover image",br:"Breaking news",save:"Publish article",draft:"Save draft",source:"Source or submitting organization",extras:"Additional images",videos:"Videos",submissionComment:"Post comment",adminComment:"Add a comment as admin",detach:"Remove from article",noFiles:"No files found.",unassigned:"Not attached to an article",commentTooLong:"The comment must be 300 characters or fewer.",need:"Enter a headline and article text",exit:"Back to site",noNews:"No articles.",noCm:"No comments.",del:"Delete",saved:"Saved",out:"Sign out",nA:"Articles",nB:"Users",nC:"Comments",views:"Views",sure:"Delete this item?",catsList:["World","Local","Tech","Economy","Sports","Analysis"],panel:"Admin panel",publish:"Publish",name:"Category name",add:"Add",draftLabel:"Draft",published:"Published",media:"Unsupported file or size exceeds 100MB.",unauth:"Sign in with an approved administrator account.",admin:"Admin",verified:"Verified",category:"Category",status:"Status",makeAdmin:"Make admin",removeAdmin:"Remove admin",adminLimit:"Up to three administrators",showPassword:"Show password",hidePassword:"Hide password",block:"Block",unblock:"Unblock",blocked:"Blocked",active:"Active",profileSettings:"Update admin profile",theme:"Global theme",primary:"Primary color",secondary:"Secondary color",legalVersion:"Terms and privacy version",saveSettings:"Save settings",commentPlaceholder:"Write a comment (up to 300 characters)",selfBlock:"You cannot block your current account."}};
 let lang="ar",tab="news",adminUser=null,profile=null,editing=null,articles=[],comments=[],users=[],categories=[],mediaFiles=[],aiData=null,aiEditingProvider=null,aiEditingAgent=null,aiEditingPost=null,aiChatMessages=[],aiPendingPlan=null,settings={theme:"red",primary_color:"#ff2a2a",secondary_color:"#7a0b12",legal_version:"1.0"},busy=false,checkedSessionId,authorizedAdmin=false;
@@ -103,6 +106,7 @@ async function refreshData(){
  articles=news.data||[];comments=cm.data||[];categories=catsResult.data||[];settings=settingsResult.data||settings;return true;
 }
 function render(){
+ clearPreviewUrls();
  paint();const l=L(),name=profile?.display_name||adminUser.email||"Admin";
  const stats=`<div class="stats"><div class="stat"><b>${articles.length}</b><span>${l.nA}</span></div><div class="stat"><b>${users.length}</b><span>${l.nB}</span></div><div class="stat"><b>${comments.length}</b><span>${l.nC}</span></div><div class="stat"><b>${articles.reduce((n,a)=>n+Number(a.view_count||0),0)}</b><span>${l.views}</span></div></div>`;
  const head=`<div class="top">${logo}<div class="acts">${profile?.avatar_path?`<img class="admin-avatar" src="${esc(pubUrl(profile.avatar_path))}" alt="">`:""}<span>${esc(name)} <span class="verified-badge">✓</span> <b>${l.admin}</b></span><button class="ib" id="lang">${lang==="ar"?"EN":"ع"}</button><a class="btn ghost" href="index.html">${l.exit}</a><button class="btn" id="logout">${l.out}</button></div></div>${stats}<div class="tabs">${[["news",l.art],["comments",l.cm],["media",l.files],["users",l.users],["categories",l.cats],["settings",l.settings],["ai",AI().tab]].map(([k,v])=>`<button data-tab="${k}" class="${tab===k?"on":""}">${v}</button>`).join("")}</div>`;
@@ -190,7 +194,7 @@ function usersTab(){
  const l=L();return `<p class="admin-limit">${l.adminLimit} (${users.filter(u=>u.is_admin).length}/3)</p>`+users.map(u=>`<div class="li user-row">${u.avatar_path?`<img class="admin-avatar" src="${esc(pubUrl(u.avatar_path))}" alt="" loading="lazy">`:`<span class="admin-avatar admin-avatar-fallback">${esc((u.display_name||"U").charAt(0).toUpperCase())}</span>`}<span><b>${esc(u.display_name||"User")}</b> ${u.is_admin?`<span class="verified-badge">✓</span> <b>${l.admin}</b>`:""}<br><small>${esc(u.email||u.phone||"")} · ${new Date(u.created_at).toLocaleDateString(lang==="ar"?"ar":"en")} · ${u.is_blocked?l.blocked:l.active}</small></span><div class="user-actions"><button type="button" data-toggle-admin="${u.user_id}" data-is-admin="${u.is_admin}">${u.is_admin?l.removeAdmin:l.makeAdmin}</button><button type="button" data-block-user="${u.user_id}" data-blocked="${u.is_blocked}" ${u.user_id===adminUser.id&&!u.is_blocked?"disabled":""}>${u.is_blocked?l.unblock:l.block}</button></div></div>`).join("")||`<p class="empty">${l.nB}</p>`;
 }
 function settingsTab(){
- const l=L();return `<form class="fm" id="site-settings-form"><h3>${l.profileSettings}</h3><input name="display_name" maxlength="80" required value="${esc(profile?.display_name||"")}"><label>${l.avatar}<input name="avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>${profile?.avatar_path?`<img class="admin-avatar" src="${esc(pubUrl(profile.avatar_path))}" alt="" loading="lazy">`:""}<h3>${l.theme}</h3><select name="theme"><option value="red" ${settings.theme==="red"?"selected":""}>${lang==="ar"?"أسود وأحمر":"Black & red"}</option><option value="gold" ${settings.theme==="gold"?"selected":""}>${lang==="ar"?"أسود وذهبي":"Black & gold"}</option><option value="blue" ${settings.theme==="blue"?"selected":""}>${lang==="ar"?"أسود وأزرق":"Black & blue"}</option><option value="purple" ${settings.theme==="purple"?"selected":""}>${lang==="ar"?"بنفسجي داكن":"Dark purple"}</option><option value="light" ${settings.theme==="light"?"selected":""}>${lang==="ar"?"فاتح":"Light"}</option></select><div class="settings-colors"><label>${l.primary}<input name="primary_color" type="color" value="${esc(settings.primary_color)}"></label><label>${l.secondary}<input name="secondary_color" type="color" value="${esc(settings.secondary_color)}"></label></div><label>${l.legalVersion}<input name="legal_version" maxlength="40" required value="${esc(settings.legal_version||"1.0")}"></label><button class="btn" type="submit">${l.saveSettings}</button></form>`;
+ const l=L();return `<form class="fm" id="site-settings-form"><h3>${l.profileSettings}</h3><input name="display_name" maxlength="80" required value="${esc(profile?.display_name||"")}"><label>${l.avatar}<input name="avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><img class="admin-avatar" data-admin-avatar-preview data-existing-src="${profile?.avatar_path?esc(pubUrl(profile.avatar_path)):""}" ${profile?.avatar_path?`src="${esc(pubUrl(profile.avatar_path))}"`:"hidden"} alt="" loading="lazy"><h3>${l.theme}</h3><select name="theme"><option value="red" ${settings.theme==="red"?"selected":""}>${lang==="ar"?"أسود وأحمر":"Black & red"}</option><option value="gold" ${settings.theme==="gold"?"selected":""}>${lang==="ar"?"أسود وذهبي":"Black & gold"}</option><option value="blue" ${settings.theme==="blue"?"selected":""}>${lang==="ar"?"أسود وأزرق":"Black & blue"}</option><option value="purple" ${settings.theme==="purple"?"selected":""}>${lang==="ar"?"بنفسجي داكن":"Dark purple"}</option><option value="light" ${settings.theme==="light"?"selected":""}>${lang==="ar"?"فاتح":"Light"}</option></select><div class="settings-colors"><label>${l.primary}<input name="primary_color" type="color" value="${esc(settings.primary_color)}"></label><label>${l.secondary}<input name="secondary_color" type="color" value="${esc(settings.secondary_color)}"></label></div><label>${l.legalVersion}<input name="legal_version" maxlength="40" required value="${esc(settings.legal_version||"1.0")}"></label><button class="btn" type="submit">${l.saveSettings}</button></form>`;
 }
 async function aiRequest(action,data={}){
  const {data:result,error}=await sb.functions.invoke("ai-publisher",{body:{action,...data}});
@@ -234,7 +238,7 @@ function aiTab(){
  return `<section class="ai-dashboard"><div class="ai-stats"><div class="stat"><b>${posts.filter(post=>post.status==="published").length}</b><span>${lang==="ar"?"منشور":"Published"}</span></div><div class="stat"><b>${posts.filter(post=>post.status==="scheduled").length}</b><span>${lang==="ar"?"مجدول":"Scheduled"}</span></div><div class="stat"><b>${posts.filter(post=>post.status==="review").length}</b><span>${lang==="ar"?"مراجعة":"Review"}</span></div><div class="stat"><b>${posts.filter(post=>post.status==="failed").length}</b><span>${lang==="ar"?"فشل":"Failed"}</span></div></div>
  <div class="ai-grid">
  <section class="ai-card"><h2>${t.providers}</h2><form class="fm" id="ai-provider-form"><input type="hidden" name="id" value="${esc(aiEditingProvider?.id||"")}"><input name="name" maxlength="80" required placeholder="${t.providerName}" value="${esc(aiEditingProvider?.name||"")}"><select name="provider" required><option value="openai" ${aiEditingProvider?.provider==="openai"?"selected":""}>OpenAI</option><option value="anthropic" ${aiEditingProvider?.provider==="anthropic"?"selected":""}>Anthropic</option><option value="openai-compatible" ${!aiEditingProvider||aiEditingProvider.provider==="openai-compatible"?"selected":""}>OpenAI-compatible</option></select><input name="api_endpoint" type="url" required placeholder="${t.endpoint}" value="${esc(aiEditingProvider?.api_endpoint||"")}"><input name="model_id" maxlength="160" required placeholder="${t.modelId}" value="${esc(aiEditingProvider?.model_id||"")}"><input name="api_key" type="password" autocomplete="new-password" placeholder="${aiEditingProvider?.has_api_key?lang==="ar"?"اتركه فارغًا للإبقاء على المفتاح":"Leave blank to keep saved key":t.apiKey}"><label><input name="is_enabled" type="checkbox" ${aiEditingProvider?.is_enabled!==false?"checked":""}> ${t.enabled}</label><div class="ai-actions"><button class="btn" type="submit">${t.save}</button><button class="btn ghost" type="button" data-ai-test-provider>${t.test}</button><button class="btn ghost" type="button" data-ai-provider-clear>${lang==="ar"?"نموذج جديد":"New"}</button></div></form>${providers.map(provider=>`<div class="ai-list-row"><span><b>${esc(provider.name)}</b><small>${esc(provider.provider)} · ${esc(provider.model_id)} · ${provider.has_api_key?"🔒":"⚠"}</small></span><span class="ai-actions"><button type="button" data-ai-provider-edit="${provider.id}">${t.edit}</button><button type="button" data-ai-provider-delete="${provider.id}">${t.delete}</button></span></div>`).join("")||`<p class="empty">${t.noAI}</p>`}</section>
- <section class="ai-card"><h2>${t.agents}</h2><form class="fm" id="ai-agent-form"><input type="hidden" name="id" value="${esc(aiEditingAgent?.id||"")}"><input name="display_name" maxlength="80" required placeholder="${t.agentName}" value="${esc(aiEditingAgent?.display_name||"")}"><textarea name="biography" maxlength="500" rows="2" placeholder="${t.bio}">${esc(aiEditingAgent?.biography||"")}</textarea><select name="provider_id"><option value="">${lang==="ar"?"اختر نموذجًا":"Choose model"}</option>${providers.map(provider=>`<option value="${provider.id}" ${aiEditingAgent?.provider_id===provider.id?"selected":""}>${esc(provider.name)}</option>`).join("")}</select><label>${t.avatar}<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif"></label>${aiEditingAgent?.avatar_path?`<img class="admin-avatar" src="${esc(pubUrl(aiEditingAgent.avatar_path))}" alt="">`:""}<label><input type="checkbox" name="is_verified" ${aiEditingAgent?.is_verified!==false?"checked":""}> ${t.verified}</label><label><input type="checkbox" name="is_active" ${aiEditingAgent?.is_active!==false?"checked":""}> ${t.active}</label><label><input type="checkbox" name="allow_comment_replies" ${aiEditingAgent?.allow_comment_replies?"checked":""}> ${t.allowReplies}</label><div class="ai-actions"><button class="btn" type="submit">${t.save}</button><button class="btn ghost" type="button" data-ai-agent-clear>${lang==="ar"?"حساب جديد":"New"}</button></div></form>${agents.map(agent=>`<div class="ai-list-row"><span><b>${esc(agent.display_name)} ${agent.is_verified?'<span class="verified-badge">✓</span>':""}</b><small>${agent.is_active?t.active:lang==="ar"?"معطّل":"Disabled"} · ${esc(providers.find(provider=>provider.id===agent.provider_id)?.name||"No provider")}</small></span><button type="button" data-ai-agent-edit="${agent.id}">${t.edit}</button></div>`).join("")||`<p class="empty">${t.noAI}</p>`}</section>
+ <section class="ai-card"><h2>${t.agents}</h2><form class="fm" id="ai-agent-form"><input type="hidden" name="id" value="${esc(aiEditingAgent?.id||"")}"><input name="display_name" maxlength="80" required placeholder="${t.agentName}" value="${esc(aiEditingAgent?.display_name||"")}"><textarea name="biography" maxlength="500" rows="2" placeholder="${t.bio}">${esc(aiEditingAgent?.biography||"")}</textarea><select name="provider_id"><option value="">${lang==="ar"?"اختر نموذجًا":"Choose model"}</option>${providers.map(provider=>`<option value="${provider.id}" ${aiEditingAgent?.provider_id===provider.id?"selected":""}>${esc(provider.name)}</option>`).join("")}</select><label>${t.avatar}<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif"></label><img class="admin-avatar" data-admin-avatar-preview data-existing-src="${aiEditingAgent?.avatar_path?esc(pubUrl(aiEditingAgent.avatar_path)):""}" ${aiEditingAgent?.avatar_path?`src="${esc(pubUrl(aiEditingAgent.avatar_path))}"`:"hidden"} alt=""><label><input type="checkbox" name="is_verified" ${aiEditingAgent?.is_verified!==false?"checked":""}> ${t.verified}</label><label><input type="checkbox" name="is_active" ${aiEditingAgent?.is_active!==false?"checked":""}> ${t.active}</label><label><input type="checkbox" name="allow_comment_replies" ${aiEditingAgent?.allow_comment_replies?"checked":""}> ${t.allowReplies}</label><div class="ai-actions"><button class="btn" type="submit">${t.save}</button><button class="btn ghost" type="button" data-ai-agent-clear>${lang==="ar"?"حساب جديد":"New"}</button></div></form>${agents.map(agent=>`<div class="ai-list-row"><span><b>${esc(agent.display_name)} ${agent.is_verified?'<span class="verified-badge">✓</span>':""}</b><small>${agent.is_active?t.active:lang==="ar"?"معطّل":"Disabled"} · ${esc(providers.find(provider=>provider.id===agent.provider_id)?.name||"No provider")}</small></span><button type="button" data-ai-agent-edit="${agent.id}">${t.edit}</button></div>`).join("")||`<p class="empty">${t.noAI}</p>`}</section>
  <section class="ai-card"><h2>${t.settings}</h2><form class="fm" id="ai-settings-form"><label><input type="checkbox" name="auto_enabled" ${s.auto_enabled?"checked":""}> ${t.automatic}</label><label><input type="checkbox" name="require_review" ${s.require_review!==false?"checked":""}> ${t.review}</label><label><input type="checkbox" name="allow_ai_replies" ${s.allow_ai_replies?"checked":""}> ${t.aiReplies}</label><label>${t.dailyLimit}<input name="daily_limit" type="number" min="1" max="30" value="${Number(s.daily_limit)||3}"></label><label>${t.timezone}<input name="timezone" maxlength="80" value="${esc(s.timezone||"UTC")}"></label><label>${t.days}<input name="days_of_week" value="${esc(dayValues)}"></label><label>${t.times}<input name="publish_times" value="${esc(times)}"></label><label>${t.agent}<select name="agent_id"><option value="">${lang==="ar"?"اختر الحساب":"Choose account"}</option>${agents.filter(agent=>agent.is_active).map(agent=>`<option value="${agent.id}" ${s.agent_id===agent.id?"selected":""}>${esc(agent.display_name)}</option>`).join("")}</select></label><label>${t.language}<select name="language"><option value="ar" ${s.language!=="en"?"selected":""}>العربية</option><option value="en" ${s.language==="en"?"selected":""}>English</option></select></label><label>${t.style}<input name="writing_style" maxlength="160" value="${esc(s.writing_style||"professional news")}"></label><label>${t.length}<input name="max_length" type="number" min="100" max="5000" value="${Number(s.max_length)||1200}"></label><label>${t.topics}<textarea name="topics" rows="8">${esc(aiTopicLines())}</textarea></label><label>${t.feeds}<textarea name="feeds" rows="6">${esc(aiFeedLines())}</textarea></label><button class="btn" type="submit">${t.saveSettings}</button></form></section>
  <section class="ai-card"><h2>${t.manual}</h2><form class="fm" id="ai-generate-form"><select name="topic_slug"><option value="">${lang==="ar"?"موضوع مخصص":"Custom topic"}</option>${topicOptions}</select><input name="topic" maxlength="120" required placeholder="${t.topic}"><select name="agent_id" required><option value="">${lang==="ar"?"اختر حساب النشر":"Choose account"}</option>${agents.filter(agent=>agent.is_active).map(agent=>`<option value="${agent.id}">${esc(agent.display_name)}</option>`).join("")}</select><label>${t.schedule}<input name="publish_at" type="datetime-local"></label><label><input type="checkbox" name="require_review" checked> ${t.review}</label><button class="btn" type="submit">${t.generate}</button></form></section>
  <section class="ai-card ai-chat"><h2>${t.chat}</h2><div class="ai-chat-history">${messages||`<p class="empty">${lang==="ar"?"الأوامر الحساسة تتطلب تأكيدًا قبل التنفيذ.":"Sensitive commands require confirmation before execution."}</p>`}${pending}</div><form class="ai-chat-form" id="ai-chat-form"><textarea name="command" rows="3" maxlength="2000" required placeholder="${t.chatPlaceholder}"></textarea><button class="btn" type="submit">${t.send}</button></form></section>
@@ -252,7 +256,7 @@ function mediaTab(){
  });
  const files=mediaFiles;
  if(!files.length)return `<p class="empty">${l.noFiles}</p>`;
- return `<div class="media-grid">${files.map(file=>{const article=attached.get(file.path),type=file.contentType?.startsWith("video/")||/\.(mp4|webm|mov)$/i.test(file.path)?"video":"image";return `<article class="media-card"><div class="media-preview">${type==="video"?`<video controls preload="none" src="${esc(pubUrl(file.path))}"></video>`:`<a target="_blank" rel="noopener" href="${esc(pubUrl(file.path))}"><img src="${esc(pubUrl(file.path))}" alt="" loading="lazy"></a>`}</div><b>${esc(file.name)}</b>${article?`<button type="button" data-edit="${article.id}">${esc(article.title)}</button>`:`<small>${l.unassigned}</small>`}</article>`}).join("")}</div>`;
+ return `<div class="media-grid">${files.map(file=>{const article=attached.get(file.path),type=file.contentType?.startsWith("video/")||/\.(mp4|webm|mov)$/i.test(file.path)?"video":"image";return `<article class="media-card"><div class="media-preview">${type==="video"?`<video controls preload="none" src="${esc(pubUrl(file.path))}"></video>`:`<a target="_blank" rel="noopener" href="${esc(pubUrl(file.path))}"><img src="${esc(pubUrl(file.path))}" alt="" loading="lazy"></a>`}</div><b>${esc(file.name)}</b>${article?`<button type="button" data-edit="${article.id}">${esc(article.title)}</button>`:`<small>${l.unassigned}</small><button type="button" data-delete-file="${encodeURIComponent(file.path)}">${l.del}</button>`}</article>`}).join("")}</div>`;
 }
 async function loadMediaFiles(){
  const files=[];
@@ -275,9 +279,10 @@ async function loadMediaFiles(){
 async function upload(file,path){
  const allowed=/^image\/(jpeg|png|webp|gif|avif)$/.test(file.type)||/^video\/(mp4|webm|quicktime)$/.test(file.type);
  if(!allowed||file.size>100*1024*1024)throw new Error(L().media);
- const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),full=`news/${path}/${crypto.randomUUID()}-${safeName}`;
- const {error}=await sb.storage.from("wm-media").upload(full,file,{contentType:file.type,upsert:false});
- if(error)throw error;return full;
+ const prepared=file.type.startsWith("image/")?await window.wmOptimizeImage(file):file;
+ const safeName=prepared.name.replace(/[^a-zA-Z0-9._-]/g,"_"),full=`news/${path}/${crypto.randomUUID()}-${safeName}`;
+ await window.wmUploadFile(sb,prepared,full,{supabaseUrl:SUPABASE_URL,publishableKey:SUPABASE_KEY});
+ return full;
 }
 async function saveNews(form,status){
  if(busy)return;busy=true;const values=new FormData(form),title=String(values.get("title")||"").trim(),body=String(values.get("body")||"").trim();
@@ -286,7 +291,7 @@ async function saveNews(form,status){
  if(submissionComment.length>300){busy=false;toast(L().commentTooLong);return}
  const staged=[];
  try{
-  const old=editing||{},uploadStaged=async(file,folder)=>{const path=await upload(file,folder);staged.push(path);return path},uploadFiles=async(files,folder)=>{const results=await Promise.allSettled(files.map(file=>uploadStaged(file,folder))),failed=results.find(result=>result.status==="rejected");if(failed)throw failed.reason;return results.map(result=>result.value)},cover=values.get("cover"),watermark=watermarkOptions(form),oldWatermark={enabled:Boolean(old.watermark_enabled),position:old.watermark_position||"bottom-right",size:Number(old.watermark_size)||12,opacity:Number(old.watermark_opacity)||70},watermarkChanged=watermark.enabled!==oldWatermark.enabled||watermark.position!==oldWatermark.position||watermark.size!==oldWatermark.size||watermark.opacity!==oldWatermark.opacity;
+ const old=editing||{},uploadStaged=async(file,folder)=>{const path=await upload(file,folder);staged.push(path);return path},uploadFiles=async(files,folder)=>{const results=[];for(const file of files)results.push(await uploadStaged(file,folder));return results},cover=values.get("cover"),watermark=watermarkOptions(form),oldWatermark={enabled:Boolean(old.watermark_enabled),position:old.watermark_position||"bottom-right",size:Number(old.watermark_size)||12,opacity:Number(old.watermark_opacity)||70},watermarkChanged=watermark.enabled!==oldWatermark.enabled||watermark.position!==oldWatermark.position||watermark.size!==oldWatermark.size||watermark.opacity!==oldWatermark.opacity;
   let original_image_path=old.original_image_path||null,image_path=old.image_path||null;
   if(cover?.size){
    original_image_path=await uploadStaged(cover,"originals");
@@ -319,7 +324,11 @@ async function saveNews(form,status){
   }catch(error){
    editing={...savedArticle,submission_comment:submissionComment};await refreshData();render();toast(`${L().saved}: ${error.message}`);return;
   }
-  editing=null;await refreshData();render();toast(L().saved);
+  const stale=[old.image_path,old.original_image_path,...(old.extra_images||[]).filter(path=>!extra_images.includes(path)),...(old.video_paths||[]).filter(path=>!video_paths.includes(path))]
+   .filter(path=>path&&![image_path,original_image_path,...extra_images,...video_paths].includes(path));
+  let cleanupError=null;
+  if(stale.length){const cleanup=await sb.storage.from("wm-media").remove([...new Set(stale)]);cleanupError=cleanup.error}
+  editing=null;await refreshData();render();toast(cleanupError?`${L().saved}: ${cleanupError.message}`:L().saved);
  }catch(error){let message=error.message||L().media;if(staged.length){const cleanup=await sb.storage.from("wm-media").remove(staged);if(cleanup.error)message+=` (${cleanup.error.message})`}toast(message)}finally{busy=false}
 }
 async function saveSubmissionComment(articleId,existingId,content){
@@ -368,18 +377,23 @@ $("#ad").addEventListener("submit",async e=>{
  }
  if(e.target.id==="ai-agent-form"){
   e.preventDefault();const fd=new FormData(e.target),payload=Object.fromEntries(fd.entries()),file=fd.get("avatar"),priorPath=aiEditingAgent?.avatar_path||null;let uploaded=null;
+  let saved=false;
   delete payload.avatar;
   payload.is_verified=fd.has("is_verified");payload.is_active=fd.has("is_active");payload.allow_comment_replies=fd.has("allow_comment_replies");payload.avatar_path=priorPath;
   try{
    if(file?.size){
     if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5*1024*1024)throw new Error(L().media);
     const extension={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}[file.type];
-    uploaded=`ai-avatars/${crypto.randomUUID()}.${extension}`;
-    const {error}=await sb.storage.from("wm-media").upload(uploaded,file,{contentType:file.type,upsert:false});if(error)throw error;
+    const prepared=await window.wmOptimizeImage(file),preparedExtension=prepared.type==="image/webp"?"webp":extension;
+    uploaded=`ai-avatars/${crypto.randomUUID()}.${preparedExtension}`;
+    await window.wmUploadFile(sb,prepared,uploaded,{supabaseUrl:SUPABASE_URL,publishableKey:SUPABASE_KEY});
     payload.avatar_path=uploaded;
    }
-   await aiRequest("save-agent",payload);aiEditingAgent=null;await loadAIDashboard();render();toast(AI().success);
-  }catch(error){if(uploaded)await sb.storage.from("wm-media").remove([uploaded]);toast(error.message)}return;
+   await aiRequest("save-agent",payload);
+   saved=true;
+   if(priorPath&&uploaded&&priorPath!==uploaded){const cleanup=await sb.storage.from("wm-media").remove([priorPath]);if(cleanup.error)toast(`${AI().success}: ${cleanup.error.message}`)}
+   aiEditingAgent=null;await loadAIDashboard();render();toast(AI().success);
+  }catch(error){let message=error.message;if(uploaded&&!saved){const cleanup=await sb.storage.from("wm-media").remove([uploaded]);if(cleanup.error)message+=` (${cleanup.error.message})`}toast(message)}return;
  }
  if(e.target.id==="ai-settings-form"){
   e.preventDefault();const fd=new FormData(e.target),parseRows=(text)=>String(text||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>line.split("|").map(value=>value.trim()));
@@ -411,15 +425,16 @@ $("#ad").addEventListener("submit",async e=>{
   }catch(error){aiChatMessages.push({role:"assistant",text:error.message});render();toast(error.message)}return;
  }
  if(e.target.id==="site-settings-form"){
-  e.preventDefault();if(busy)return;busy=true;const fd=new FormData(e.target),display_name=String(fd.get("display_name")||"").trim(),file=fd.get("avatar");let avatar_path=profile?.avatar_path||null,uploaded=null,adminSaved=false,profileSaved=false,settingsSaved=false;
+  e.preventDefault();if(busy)return;busy=true;const fd=new FormData(e.target),display_name=String(fd.get("display_name")||"").trim(),file=fd.get("avatar"),previousAvatar=profile?.avatar_path||null;let avatar_path=previousAvatar,uploaded=null,adminSaved=false,profileSaved=false,settingsSaved=false;
   try{
    const legal_version=String(fd.get("legal_version")||"").trim();
    if(!display_name||display_name.length>80||!legal_version||legal_version.length>40)throw new Error(L().need);
    if(file?.size){
     if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5*1024*1024)throw new Error(L().media);
     const extension={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}[file.type];
-    avatar_path=`avatars/${adminUser.id}/${crypto.randomUUID()}.${extension}`;
-    const {error}=await sb.storage.from("wm-media").upload(avatar_path,file,{contentType:file.type,upsert:false});if(error)throw error;uploaded=avatar_path;
+    const prepared=await window.wmOptimizeImage(file),preparedExtension=prepared.type==="image/webp"?"webp":extension;
+    avatar_path=`avatars/${adminUser.id}/${crypto.randomUUID()}.${preparedExtension}`;
+    await window.wmUploadFile(sb,prepared,avatar_path,{supabaseUrl:SUPABASE_URL,publishableKey:SUPABASE_KEY});uploaded=avatar_path;
    }
    const adminUpdate=await sb.from("wm_admins").update({display_name,avatar_path}).eq("user_id",adminUser.id).select("user_id").single();
    if(adminUpdate.error)throw adminUpdate.error;
@@ -429,7 +444,8 @@ $("#ad").addEventListener("submit",async e=>{
    const theme=String(fd.get("theme")),primary_color=String(fd.get("primary_color")),secondary_color=String(fd.get("secondary_color"));
    const settingUpdate=await sb.from("wm_site_settings").update({theme,primary_color,secondary_color,legal_version,updated_at:new Date().toISOString()}).eq("id",1);
    if(settingUpdate.error)throw settingUpdate.error;settingsSaved=true;
-   profile={...profile,display_name,avatar_path};settings={theme,primary_color,secondary_color,legal_version};await refreshData();render();toast(L().saved);
+   profile={...profile,display_name,avatar_path};settings={theme,primary_color,secondary_color,legal_version};await refreshData();render();
+   if(previousAvatar&&previousAvatar!==avatar_path){const cleanup=await sb.storage.from("wm-media").remove([previousAvatar]);if(cleanup.error)toast(`${L().saved}: ${cleanup.error.message}`);else toast(L().saved)}else toast(L().saved);
   }catch(error){
    const rollbackErrors=[];
    if(settingsSaved){const r=await sb.from("wm_site_settings").update(settings).eq("id",1);if(r.error)rollbackErrors.push(r.error.message)}
@@ -461,6 +477,15 @@ $("#ad").addEventListener("change",e=>{
  if(e.target.name!=="topic_slug"||!e.target.form||e.target.form.id!=="ai-generate-form")return;
  const topic=aiData?.topics.find(item=>item.slug===e.target.value);
  if(topic)e.target.form.elements.topic.value=lang==="ar"?topic.name_ar:topic.name_en;
+});
+$("#ad").addEventListener("change",e=>{
+ const input=e.target,form=input.form;
+ if(input.name!=="avatar"||!["site-settings-form","ai-agent-form"].includes(form?.id))return;
+ const preview=form.querySelector("[data-admin-avatar-preview]"),file=input.files?.[0];
+ if(!preview)return;
+ clearPreviewUrls();
+ if(file){preview.src=previewUrl(file);preview.hidden=false;return}
+ preview.src=preview.dataset.existingSrc||"";preview.hidden=!preview.dataset.existingSrc;
 });
 $("#ad").addEventListener("click",async e=>{
  const b=e.target.closest("button");if(!b)return;
@@ -508,9 +533,37 @@ $("#ad").addEventListener("click",async e=>{
   aiPendingPlan=null;render();return;
  }
  if(b.dataset.edit){editing=articles.find(a=>a.id===b.dataset.edit);if(editing?.submission_comment_id){const {data,error}=await sb.from("wm_news_comments").select("content").eq("id",editing.submission_comment_id).maybeSingle();if(error){toast(error.message);return}editing={...editing,submission_comment:data?.content||""}}tab="news";render();scrollTo(0,0);return}
- if(b.dataset.deleteNews){if(!confirm(L().sure))return;const {error}=await sb.from("wm_news_articles").delete().eq("id",b.dataset.deleteNews);if(error)toast(error.message);else{await refreshData();render()}return}
- if(b.dataset.removeCover&&editing){const {error}=await sb.from("wm_news_articles").update({image_path:null,original_image_path:null,watermark_enabled:false}).eq("id",editing.id);if(error){toast(error.message);return}editing={...editing,image_path:null,original_image_path:null,watermark_enabled:false};await refreshData();render();return}
- if(b.dataset.removeMedia&&editing){const path=decodeURIComponent(b.dataset.path),key=b.dataset.removeMedia==="extra"?"extra_images":"video_paths",next=(editing[key]||[]).filter(x=>x!==path);const {error}=await sb.from("wm_news_articles").update({[key]:next}).eq("id",editing.id);if(error){toast(error.message);return}editing={...editing,[key]:next};await refreshData();render();return}
+ if(b.dataset.deleteNews){
+  if(!confirm(L().sure))return;const article=articles.find(item=>item.id===b.dataset.deleteNews);
+  const {error}=await sb.from("wm_news_articles").delete().eq("id",b.dataset.deleteNews);
+  if(error)toast(error.message);else{
+   const paths=[article?.image_path,article?.original_image_path,...(article?.extra_images||[]),...(article?.video_paths||[])].filter(Boolean);
+   const cleanup=paths.length?await sb.storage.from("wm-media").remove([...new Set(paths)]):{error:null};
+   if(cleanup.error)toast(`${L().saved}: ${cleanup.error.message}`);
+   await refreshData();render();
+  }return;
+ }
+ if(b.dataset.deleteFile){
+  const path=decodeURIComponent(b.dataset.deleteFile);if(!confirm(L().sure))return;
+  const {error}=await sb.storage.from("wm-media").remove([path]);
+  if(error){toast(error.message);return}
+  if(await loadMediaFiles()){render();toast(L().saved)}return;
+ }
+ if(b.dataset.removeCover&&editing){
+  const oldPaths=[editing.image_path,editing.original_image_path].filter(Boolean);
+  const {error}=await sb.from("wm_news_articles").update({image_path:null,original_image_path:null,watermark_enabled:false}).eq("id",editing.id);
+  if(error){toast(error.message);return}
+  editing={...editing,image_path:null,original_image_path:null,watermark_enabled:false};
+  const cleanup=oldPaths.length?await sb.storage.from("wm-media").remove([...new Set(oldPaths)]):{error:null};
+  await refreshData();render();if(cleanup.error)toast(`${L().saved}: ${cleanup.error.message}`);return;
+ }
+ if(b.dataset.removeMedia&&editing){
+  const path=decodeURIComponent(b.dataset.path),key=b.dataset.removeMedia==="extra"?"extra_images":"video_paths",next=(editing[key]||[]).filter(x=>x!==path);
+  const {error}=await sb.from("wm_news_articles").update({[key]:next}).eq("id",editing.id);
+  if(error){toast(error.message);return}
+  editing={...editing,[key]:next};const cleanup=await sb.storage.from("wm-media").remove([path]);
+  await refreshData();render();if(cleanup.error)toast(`${L().saved}: ${cleanup.error.message}`);return;
+ }
  if(b.dataset.publish){const {error}=await sb.from("wm_news_articles").update({status:"published",published_at:new Date().toISOString()}).eq("id",b.dataset.publish);if(error)toast(error.message);else{await refreshData();render()}return}
  if(b.dataset.deleteComment){if(!confirm(L().sure))return;const {error}=await sb.from("wm_news_comments").delete().eq("id",b.dataset.deleteComment);if(error)toast(error.message);else{await refreshData();render()}return}
  if(b.dataset.pinComment){const comment=comments.find(c=>c.id===b.dataset.pinComment);const {error}=await sb.from("wm_news_comments").update({is_featured:!comment.is_featured}).eq("id",comment.id);if(error)toast(error.message);else{await refreshData();render()}return}

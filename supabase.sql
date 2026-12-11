@@ -72,6 +72,7 @@ begin
   return new;
 end;
 $$;
+
 drop trigger if exists wm_admin_limit on public.wm_admins;
 create trigger wm_admin_limit before insert or update on public.wm_admins
   for each row execute function public.wm_limit_admin_accounts();
@@ -1149,6 +1150,65 @@ begin
         );
       $job$
     );
+  end if;
+end;
+$$;
+
+-- Count one view per signed-in account or persistent anonymous browser ID.
+-- This is additive: existing view_count values and all user data are retained.
+create table if not exists public.wm_news_views (
+  article_id uuid not null references public.wm_news_articles(id) on delete cascade,
+  viewer_id uuid not null,
+  is_authenticated boolean not null,
+  created_at timestamptz not null default now(),
+  primary key (article_id, viewer_id, is_authenticated)
+);
+create index if not exists wm_news_views_article_created_idx
+  on public.wm_news_views (article_id, created_at desc);
+alter table public.wm_news_views enable row level security;
+revoke all on public.wm_news_views from anon, authenticated, public;
+
+drop function if exists public.wm_increment_view(uuid);
+create or replace function public.wm_increment_view(article uuid, visitor_id uuid default null)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  effective_viewer uuid;
+  authenticated_viewer boolean := auth.uid() is not null;
+begin
+  if article is null then
+    raise exception 'Article is required' using errcode = '22023';
+  end if;
+  effective_viewer := case when authenticated_viewer then auth.uid() else visitor_id end;
+  if effective_viewer is null then
+    raise exception 'Anonymous viewer ID is required' using errcode = '22023';
+  end if;
+  insert into public.wm_news_views (article_id, viewer_id, is_authenticated)
+  select n.id, effective_viewer, authenticated_viewer
+  from public.wm_news_articles n
+  where n.id = article and n.status = 'published'
+  on conflict (article_id, viewer_id, is_authenticated) do nothing;
+  if found then
+    update public.wm_news_articles
+    set view_count = view_count + 1
+    where id = article and status = 'published';
+  end if;
+end;
+$$;
+revoke all on function public.wm_increment_view(uuid, uuid) from public;
+grant execute on function public.wm_increment_view(uuid, uuid) to anon, authenticated;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin
+      alter publication supabase_realtime add table public.wm_news_comments;
+    exception when duplicate_object then
+      null;
+    end;
   end if;
 end;
 $$;

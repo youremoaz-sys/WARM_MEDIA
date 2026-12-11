@@ -1,11 +1,20 @@
 const $=s=>document.querySelector(s),R=document.documentElement;
 const SUPABASE_URL="https://jntlxhkftcdbepkfppdi.supabase.co",SUPABASE_KEY="sb_publishable_KIyYdrrserJ07BVMm8BDhw_Phb-X7No";
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let currentUser=null,currentProfile=null,currentAdmin=null,currentLegalConsent=null,newsStats={},categoryNames=[],categoryRows=[],publicAdmins=[],publicAgents=[],newsSearch="",newsCategory="",commentsRequest=0,pendingInteraction=null,savedArticleIds=new Set(),profileTab="posts";
-const U={ar:{account:"الحساب",signIn:"تسجيل الدخول",signUp:"إنشاء حساب",signOut:"تسجيل الخروج",profile:"الملف الشخصي",email:"البريد الإلكتروني",password:"كلمة المرور",showPassword:"إظهار كلمة المرور",hidePassword:"إخفاء كلمة المرور",newPassword:"كلمة المرور الجديدة",confirm:"تأكيد كلمة المرور",name:"الاسم",avatar:"الصورة الشخصية",save:"حفظ",savePost:"حفظ المنشور",savedPost:"محفوظ",unsavePost:"إزالة من المحفوظات",posts:"منشوراتي",likedPosts:"أعجبتني",savedPosts:"المحفوظات",accountSettings:"إعدادات الحساب",noPosts:"لا توجد منشورات بعد.",noLikedPosts:"لم تعجبك منشورات بعد.",noSavedPosts:"لا توجد منشورات محفوظة.",changeEmail:"تغيير البريد الإلكتروني",newEmail:"البريد الإلكتروني الجديد",changePassword:"تغيير كلمة المرور",emailVerification:"سيُرسل رابط تحقق إلى بريدك الجديد.",emailChanged:"تم إرسال رابط التحقق إلى البريد الجديد.",close:"إغلاق",error:"تعذر إكمال العملية.",authError:"تحقق من البيانات المدخلة.",authRequired:"يلزم تسجيل الدخول للتفاعل.",signInPrompt:"سجّل الدخول أو أنشئ حسابًا للمتابعة.",registered:"تم إنشاء الحساب وتسجيل الدخول بنجاح.",loginSuccess:"مرحباً بك! تم تسجيل الدخول بنجاح.",verifyEmail:"تحقق من بريدك لتأكيد الحساب، ثم سجّل الدخول.",resetSent:"تم إرسال رابط استعادة كلمة المرور.",passwordChanged:"تم تحديث كلمة المرور.",profileSaved:"تم تحديث الملف الشخصي.",commentDeleted:"تم حذف التعليق.",commentUpdated:"تم تعديل التعليق.",likes:"إعجاب",comments:"تعليقات",send:"نشر التعليق",commentPlaceholder:"اكتب تعليقك…",search:"ابحث في الأخبار",allCategories:"كل التصنيفات",language:"تغيير اللغة",share:"مشاركة",copyLink:"نسخ الرابط",copied:"تم نسخ الرابط",admin:"Admin",adminPanel:"لوحة تحكم الأدمن",terms:"شروط الاستخدام",privacy:"سياسة الخصوصية",acceptLegal:"أوافق على شروط الاستخدام وسياسة الخصوصية",consentRequired:"يجب الموافقة على الشروط وسياسة الخصوصية للمتابعة.",updatedLegal:"تم تحديث الشروط أو سياسة الخصوصية. راجع النص الحالي ووافق للمتابعة.",continue:"متابعة",legalSaved:"تم حفظ موافقتك.",edit:"تعديل",delete:"حذف",cancel:"إلغاء",uploadError:"الملف غير مدعوم أو حجمه أكبر من 100MB.",defaultAvatar:"مستخدم"},en:{account:"Account",signIn:"Sign in",signUp:"Create account",signOut:"Sign out",profile:"Profile",email:"Email",password:"Password",showPassword:"Show password",hidePassword:"Hide password",newPassword:"New password",confirm:"Confirm password",name:"Name",avatar:"Profile photo",save:"Save",savePost:"Save post",savedPost:"Saved",unsavePost:"Remove saved post",posts:"My posts",likedPosts:"Liked",savedPosts:"Saved",accountSettings:"Account settings",noPosts:"No posts yet.",noLikedPosts:"You haven't liked any posts yet.",noSavedPosts:"No saved posts yet.",changeEmail:"Change email",newEmail:"New email address",changePassword:"Change password",emailVerification:"A verification link will be sent to your new email.",emailChanged:"A verification link was sent to your new email.",close:"Close",error:"Could not complete the request.",authError:"Check the information and try again.",authRequired:"Sign in is required to interact.",signInPrompt:"Sign in or create an account to continue.",registered:"Account created and signed in.",loginSuccess:"Welcome! You are now signed in.",verifyEmail:"Confirm your email, then sign in.",resetSent:"Password reset email sent.",passwordChanged:"Password updated.",profileSaved:"Profile updated.",commentDeleted:"Comment deleted.",commentUpdated:"Comment updated.",likes:"Like",comments:"Comments",send:"Post comment",commentPlaceholder:"Write a comment…",search:"Search news",allCategories:"All categories",language:"Change language",share:"Share",copyLink:"Copy link",copied:"Link copied",admin:"Admin",adminPanel:"Admin dashboard",terms:"Terms of use",privacy:"Privacy policy",acceptLegal:"I agree to the Terms of Use and Privacy Policy",consentRequired:"You must accept the terms and privacy policy to continue.",updatedLegal:"The terms or privacy policy have changed. Review the current text and accept to continue.",continue:"Continue",legalSaved:"Your consent has been saved.",edit:"Edit",delete:"Delete",cancel:"Cancel",uploadError:"Unsupported file or size exceeds 100MB.",defaultAvatar:"User"}};
+let currentUser=null,currentProfile=null,currentAdmin=null,currentLegalConsent=null,newsStats={},categoryNames=[],categoryRows=[],publicAdmins=[],publicAgents=[],newsSearch="",newsCategory="",commentsRequest=0,pendingInteraction=null,savedArticleIds=new Set(),profileTab="posts",activeCommentsChannel=null,commentRefreshTimer=null,viewedArticleIds=new Set(),newsOffset=0,hasMoreNews=false,newsPageBusy=false,avatarPreviewUrl=null,newsLoadPromise=null,fallbackVisitorId=null;
+const U={ar:{account:"الحساب",guest:"زائر",loadMore:"تحميل أخبار أقدم",signIn:"تسجيل الدخول",signUp:"إنشاء حساب",signOut:"تسجيل الخروج",profile:"الملف الشخصي",email:"البريد الإلكتروني",password:"كلمة المرور",showPassword:"إظهار كلمة المرور",hidePassword:"إخفاء كلمة المرور",newPassword:"كلمة المرور الجديدة",confirm:"تأكيد كلمة المرور",name:"الاسم",avatar:"الصورة الشخصية",save:"حفظ",savePost:"حفظ المنشور",savedPost:"محفوظ",unsavePost:"إزالة من المحفوظات",posts:"منشوراتي",likedPosts:"أعجبتني",savedPosts:"المحفوظات",accountSettings:"إعدادات الحساب",noPosts:"لا توجد منشورات بعد.",noLikedPosts:"لم تعجبك منشورات بعد.",noSavedPosts:"لا توجد منشورات محفوظة.",changeEmail:"تغيير البريد الإلكتروني",newEmail:"البريد الإلكتروني الجديد",changePassword:"تغيير كلمة المرور",emailVerification:"سيُرسل رابط تحقق إلى بريدك الجديد.",emailChanged:"تم إرسال رابط التحقق إلى البريد الجديد.",close:"إغلاق",error:"تعذر إكمال العملية.",authError:"تحقق من البيانات المدخلة.",authRequired:"يلزم تسجيل الدخول للتفاعل.",signInPrompt:"سجّل الدخول أو أنشئ حسابًا للمتابعة.",registered:"تم إنشاء الحساب وتسجيل الدخول بنجاح.",loginSuccess:"مرحباً بك! تم تسجيل الدخول بنجاح.",verifyEmail:"تحقق من بريدك لتأكيد الحساب، ثم سجّل الدخول.",resetSent:"تم إرسال رابط استعادة كلمة المرور.",passwordChanged:"تم تحديث كلمة المرور.",profileSaved:"تم تحديث الملف الشخصي.",commentDeleted:"تم حذف التعليق.",commentUpdated:"تم تعديل التعليق.",likes:"إعجاب",comments:"تعليقات",send:"نشر التعليق",commentPlaceholder:"اكتب تعليقك…",search:"ابحث في الأخبار",allCategories:"كل التصنيفات",language:"تغيير اللغة",share:"مشاركة",copyLink:"نسخ الرابط",copied:"تم نسخ الرابط",admin:"Admin",adminPanel:"لوحة تحكم الأدمن",terms:"شروط الاستخدام",privacy:"سياسة الخصوصية",acceptLegal:"أوافق على شروط الاستخدام وسياسة الخصوصية",consentRequired:"يجب الموافقة على الشروط وسياسة الخصوصية للمتابعة.",updatedLegal:"تم تحديث الشروط أو سياسة الخصوصية. راجع النص الحالي ووافق للمتابعة.",continue:"متابعة",legalSaved:"تم حفظ موافقتك.",edit:"تعديل",delete:"حذف",cancel:"إلغاء",uploadError:"الملف غير مدعوم أو حجمه أكبر من 100MB.",defaultAvatar:"مستخدم"},en:{account:"Account",guest:"Guest",loadMore:"Load older news",signIn:"Sign in",signUp:"Create account",signOut:"Sign out",profile:"Profile",email:"Email",password:"Password",showPassword:"Show password",hidePassword:"Hide password",newPassword:"New password",confirm:"Confirm password",name:"Name",avatar:"Profile photo",save:"Save",savePost:"Save post",savedPost:"Saved",unsavePost:"Remove saved post",posts:"My posts",likedPosts:"Liked",savedPosts:"Saved",accountSettings:"Account settings",noPosts:"No posts yet.",noLikedPosts:"You haven't liked any posts yet.",noSavedPosts:"No saved posts yet.",changeEmail:"Change email",newEmail:"New email address",changePassword:"Change password",emailVerification:"A verification link will be sent to your new email.",emailChanged:"A verification link was sent to your new email.",close:"Close",error:"Could not complete the request.",authError:"Check the information and try again.",authRequired:"Sign in is required to interact.",signInPrompt:"Sign in or create an account to continue.",registered:"Account created and signed in.",loginSuccess:"Welcome! You are now signed in.",verifyEmail:"Confirm your email, then sign in.",resetSent:"Password reset email sent.",passwordChanged:"Password updated.",profileSaved:"Profile updated.",commentDeleted:"Comment deleted.",commentUpdated:"Comment updated.",likes:"Like",comments:"Comments",send:"Post comment",commentPlaceholder:"Write your comment…",search:"Search news",allCategories:"All categories",language:"Change language",share:"Share",copyLink:"Copy link",copied:"Link copied",admin:"Admin",adminPanel:"Admin dashboard",terms:"Terms of use",privacy:"Privacy policy",acceptLegal:"I agree to the Terms of Use and Privacy Policy",consentRequired:"You must accept the terms and privacy policy to continue.",updatedLegal:"The terms or privacy policy have changed. Review the current documents and accept to continue.",continue:"Continue",legalSaved:"Your consent has been saved.",edit:"Edit",delete:"Delete",cancel:"Cancel",uploadError:"Unsupported file or size exceeds 100MB.",defaultAvatar:"User"}};
 const LEGAL={ar:{terms:{title:"شروط الاستخدام",sections:[["استخدام المنصة","تُقدَّم Z MEDIA لعرض الأخبار والمحتوى والتفاعل معه. باستخدامك للموقع، توافق على هذه الشروط وعلى الالتزام بالقوانين المعمول بها."],["الحسابات والمحتوى","أنت مسؤول عن صحة معلومات حسابك وعن المحتوى الذي تنشره. لا تنشر مواد غير قانونية أو مضللة عمدًا أو تنتهك حقوق الآخرين أو خصوصيتهم. لا تشارك كلمة مرورك مع أحد."],["التعليقات والإشراف","قد تُعرض التعليقات والملفات الشخصية علنًا. يمكن للمسؤولين إزالة المحتوى المخالف أو حظر الحسابات التي تسيء استخدام المنصة. لا تمنح صفة المسؤول أو التوثيق إلا بقرار إداري موثوق."],["المحتوى الإخباري","تُعرض الأخبار لأغراض إعلامية. قد تتغير المعلومات أو تُصحح، ولا تمثل المواد المنشورة ضمانًا لاكتمالها أو دقتها في كل وقت."],["التوفر والتغييرات","قد تتوقف بعض الوظائف مؤقتًا للصيانة أو لأسباب تقنية. يجوز تحديث الشروط عند الحاجة؛ وتُطلب الموافقة مجددًا عند تغيير رقم الإصدار."],["التواصل والإنهاء","يمكنك التوقف عن استخدام المنصة في أي وقت. لمعالجة طلب متعلق بحسابك أو محتواك، تواصل مع إدارة Z MEDIA عبر قناة الدعم التي توفرها المنصة."]]},privacy:{title:"سياسة الخصوصية",sections:[["البيانات التي نجمعها","عند إنشاء حساب، يعالج Supabase بيانات المصادقة مثل البريد الإلكتروني، ويُخزَّن اسم العرض والصورة الشخصية في ملف الحساب. عند استخدام التفاعلات، تُحفظ التعليقات والإعجابات ومعرّف الخبر ووقت الإنشاء."],["كيف تُستخدم البيانات","تُستخدم البيانات لإنشاء الحساب وإدارته، وعرض الملف الشخصي والتعليقات، وحفظ الإعجابات، وتأمين المنصة، وإدارة المحتوى. لا نخزن كلمات المرور كنص مكشوف؛ تتم المصادقة عبر Supabase Auth."],["المحتوى الظاهر للآخرين","الأخبار المنشورة والتعليقات وأسماء العرض والصور المرتبطة بها قد تكون مرئية للزوار. البريد الإلكتروني وبيانات المصادقة ليست جزءًا من المحتوى العام."],["التخزين والخدمات","تُعالج البيانات في قاعدة بيانات Supabase وStorage الخاصة بالمشروع. تُخزَّن تفضيلات اللغة والثيم محليًا في متصفحك، كما يستخدم الموقع جلسة Supabase لإبقائك مسجلًا عند اختيارك ذلك."],["الأمان والمشاركة","تُطبَّق سياسات صلاحيات على قاعدة البيانات والملفات، وتُحفظ مفاتيح الإدارة السرية على الخادم فقط. لا توجد حماية تقنية مضمونة بالكامل. قد تُعالَج البيانات بواسطة مزود الخدمة لتشغيل خدماته، ولا نبيع بيانات الحسابات."],["الاحتفاظ والتحكم","يمكنك تعديل اسمك وصورتك من الملف الشخصي. تبقى البيانات ما دام الحساب والمحتوى قائمين، ما لم تُحذف أو يلزم الاحتفاظ بها لأسباب تشغيلية أو قانونية. لطلب حذف الحساب أو الاستفسار عن بياناتك، تواصل مع إدارة المنصة."]]}},en:{terms:{title:"Terms of Use",sections:[["Using the platform","Z MEDIA provides news and related content for viewing and interaction. By using the site, you agree to these terms and applicable laws."],["Accounts and content","You are responsible for your account information and the content you submit. Do not post unlawful or deliberately misleading material, or material that violates another person's rights or privacy. Keep your password private."],["Comments and moderation","Comments and profile details may be public. Administrators may remove violating content or block accounts that misuse the platform. Administrator and verified status can only be assigned through trusted administration."],["News content","News is provided for informational purposes. Information may change or be corrected; publication does not guarantee completeness or continuing accuracy."],["Availability and changes","Features may be unavailable temporarily for maintenance or technical reasons. These terms may be updated when needed; consent is requested again when the version changes."],["Contact and termination","You may stop using the platform at any time. Contact Z MEDIA administration through the support channel provided by the platform for account or content requests."]]},privacy:{title:"Privacy Policy",sections:[["Data we process","When you register, Supabase Auth processes authentication details such as your email. Your display name and profile image are stored with your profile. Interactions store comment text, likes, the related article ID, and creation time."],["How data is used","Data is used to create and manage accounts, show profiles and comments, save likes, secure the platform, and administer content. Passwords are not stored as readable text; authentication is handled by Supabase Auth."],["Information visible to others","Published news, comments, display names, and associated profile images may be visible to visitors. Email and authentication data are not part of public content."],["Storage and services","Data is processed in this project's Supabase database and Storage. Language and theme preferences are stored locally in your browser. Supabase session storage keeps you signed in when you choose to sign in."],["Security and sharing","Database and file access policies are used, and administrative secrets are kept on the server. No technical protection is absolute. The service provider may process data to operate its services; account data is not sold."],["Retention and control","You can edit your display name and profile image from your profile. Data remains while the account and content remain unless deleted or retained for operational or legal reasons. Contact platform administration to request account deletion or ask about your data."]]}}};
 let legalVersion="1.0";
 const UX=()=>U[st.lang]||U.ar;
+function interactionIcon(name,active=false){
+ const paths={
+  like:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>',
+  comment:'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/>',
+  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.3"/>',
+  save:'<path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4V4.8Z"/>'
+ };
+ return `<svg class="interaction-icon${active?" active":""}" viewBox="0 0 24 24" aria-hidden="true" fill="${active&&name==="like"?"currentColor":"none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
+}
 const T={ar:{brk:"عاجل",h1:"العالم كما يحدث، في مكان واحد",sub:"آخر الأخبار والتحليلات من Z MEDIA.",cta:"أحدث الأخبار",latest:"أحدث الأخبار",world:"الأخبار العالمية",cm:"التعليقات",send:"نشر",ph:"اكتب تعليقك…",ft:"© 2026 Z MEDIA. جميع الحقوق محفوظة.",termsLink:"شروط الاستخدام",privacyLink:"سياسة الخصوصية",langLabel:"تغيير اللغة",set:"الإعدادات",c1:"اللون الأساسي",c2:"اللون الثانوي",d3:"الكرة الأرضية ثلاثية الأبعاد",fx:"المؤثرات البصرية",reset:"إعادة الضبط",read:"اقرأ الخبر",reply:"رد",del:"حذف",like:"إعجاب",pin:"مميز",now:"الآن",views:"مشاهدة",language:"تغيير اللغة",nav:["الرئيسية","عاجل","عالمي","محلي","تقنية","اقتصاد","رياضة","تحليلات"],
 th:{red:"أسود وأحمر",gold:"أسود وذهبي",blue:"أسود وأزرق",purple:"بنفسجي داكن",light:"الوضع الفاتح"},saved:"تم الحفظ",noNews:"لا توجد أخبار منشورة بعد.",noCm:"لا توجد تعليقات بعد.",cats:["عالمي","محلي","تقنية","اقتصاد","رياضة","تحليلات"]},
 en:{brk:"BREAKING",h1:"The world as it happens, in one place",sub:"The latest news and analysis from Z MEDIA.",cta:"Latest news",latest:"Latest news",world:"World news",cm:"Comments",send:"Post",ph:"Write your comment…",ft:"© 2026 Z MEDIA. All rights reserved.",termsLink:"Terms of use",privacyLink:"Privacy policy",langLabel:"Change language",set:"Settings",c1:"Primary color",c2:"Secondary color",d3:"3D globe",fx:"Visual effects",reset:"Reset",read:"Read story",reply:"Reply",del:"Delete",like:"Like",pin:"Featured",now:"Just now",views:"views",language:"Change language",nav:["Home","Breaking","World","Local","Tech","Economy","Sports","Analysis"],
@@ -41,6 +50,7 @@ function paint(){
  $("#p1").value=st.p;$("#p2").value=st.s;$("#t3").checked=st.d3;$("#tf").checked=st.fx;
  R.style.setProperty("--fx",st.fx?1:0);
  $("#globe").style.display=st.d3?"block":"none";
+ syncGlobeAnimation();
 }
 function text(){
  const l=L();R.lang=st.lang;R.dir=st.lang==="ar"?"rtl":"ltr";
@@ -49,8 +59,8 @@ function text(){
  $("#lang").setAttribute("aria-label",UX().language);$("#lang").setAttribute("title",UX().language);
  $("#language-menu").innerHTML=`<button type="button" data-language="ar" class="${st.lang==="ar"?"selected":""}"><span>ع</span> العربية</button><button type="button" data-language="en" class="${st.lang==="en"?"selected":""}"><span>A</span> English</button>`;
  $("#lang").setAttribute("aria-expanded",String(!$("#language-menu").hidden));
- $("#account small").textContent=currentUser?(currentProfile?.display_name||UX().account):UX().signIn;
- $("#account").setAttribute("aria-label",currentUser?UX().profile:UX().signIn);
+ $("#account small").textContent=currentUser?(currentProfile?.display_name||UX().account):UX().guest;
+ $("#account").setAttribute("aria-label",currentUser?UX().profile:UX().guest);
  $("#news-search").placeholder=UX().search;
  $("#news-category").innerHTML=`<option value="">${UX().allCategories}</option>`+categoryRows.map(category=>`<option value="${category.id}">${esc(categoryNames[category.id])}</option>`).join("");
  $("#news-category").value=newsCategory;
@@ -67,17 +77,19 @@ function text(){
  $("#bset").onclick=()=>{$("#panel").classList.add("open");mv(4)};
  spy();
  $("#ths").innerHTML=Object.keys(TH).map(k=>`<button data-k="${k}" class="${k===st.theme?"on":""}">${l.th[k]}</button>`).join("");
- const card=a=>`<article class="card" data-id="${esc(a.id)}"><div class="img">${a.img?`<img class="news-cover" src="${esc(a.img)}" alt="" loading="lazy" decoding="async">`:""}${a.br?`<span class="tag-b">${l.brk}</span>`:""}</div><div class="bd"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1]||"")}</span><div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><h3>${esc(a.title)}</h3><p class="post-excerpt">${esc(a.body||"")}</p>${a.source?`<div class="meta">${sourceMarkup(a.source)}</div>`:""}<div class="meta"><span data-views-for="${esc(a.id)}">${a.views||0} ${l.views}</span></div><div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}">❤️ ${newsStats[a.id]?.like_count||0}${a.liked?" ✓":""}</button><button type="button" data-comments="${esc(a.id)}" aria-label="${UX().comments}">💬 ${newsStats[a.id]?.comment_count||0}</button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">🔗</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}">${savedArticleIds.has(a.id)?`🔖 ${UX().savedPost}`:"🔖"}</button></div><span class="more">${l.read}</span></div></article>`;
+ const card=a=>`<article class="card" data-id="${esc(a.id)}"><div class="img">${a.img?`<img class="news-cover" src="${esc(a.img)}" alt="" loading="lazy" decoding="async">`:""}${a.br?`<span class="tag-b">${l.brk}</span>`:""}</div><div class="bd"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1]||"")}</span><div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><h3>${esc(a.title)}</h3><p class="post-excerpt">${esc(a.body||"")}</p>${a.source?`<div class="meta">${sourceMarkup(a.source)}</div>`:""}<div class="meta"><span data-views-for="${esc(a.id)}">${a.views||0} ${l.views}</span></div><div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}" aria-pressed="${Boolean(a.liked)}">${interactionIcon("like",Boolean(a.liked))}<span>${newsStats[a.id]?.like_count||0}</span></button><button type="button" data-comments="${esc(a.id)}" aria-label="${UX().comments}" aria-expanded="false">${interactionIcon("comment")}<span>${newsStats[a.id]?.comment_count||0}</span></button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">${interactionIcon("share")}</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}" aria-pressed="${savedArticleIds.has(a.id)}">${interactionIcon("save",savedArticleIds.has(a.id))}<span>${savedArticleIds.has(a.id)?UX().savedPost:UX().savePost}</span></button></div><section class="post-comments" data-post-comments="${esc(a.id)}" hidden><h2>${L().cm} · ${newsStats[a.id]?.comment_count||0}</h2><form class="cm-form post-comment-form" data-comment-form="${esc(a.id)}"><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form><div class="post-comment-list"></div></section><span class="more">${l.read}</span></div></article>`;
  const S=[...A].sort((x,y)=>y.ts-x.ts).filter(a=>(!newsSearch||`${a.title} ${a.body} ${a.source}`.toLowerCase().includes(newsSearch.toLowerCase()))&&(!newsCategory||String(a.cat)===newsCategory)),Wd=S.filter(a=>a.cat===1),B=S.filter(a=>a.br);
  $("#g1").innerHTML=S.map(card).join("")||`<p class="empty">${l.noNews}</p>`;
  $("#g2").innerHTML=Wd.map(card).join("");$("#world").hidden=!Wd.length;
+ const more=$("#news-load-more");more.hidden=!hasMoreNews;more.textContent=UX().loadMore;
  $("#ticker").hidden=!B.length;$("#tk").textContent=B.map(a=>a.title).join("   •   ");
  tilt();
 }
-$("#news-search").oninput=e=>{newsSearch=e.target.value;text()};
+let newsSearchTimer;
+$("#news-search").oninput=e=>{newsSearch=e.target.value;clearTimeout(newsSearchTimer);newsSearchTimer=setTimeout(text,120)};
 $("#news-category").onchange=e=>{newsCategory=e.target.value;text()};
 function tilt(){document.querySelectorAll(".card").forEach(c=>{
- c.onpointermove=e=>{if(!st.fx||e.pointerType==="touch")return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`rotateY(${x*10}deg) rotateX(${-y*10}deg) translateZ(8px)`};
+ c.onpointermove=e=>{if(!st.fx||prefersReducedMotion||lowPowerDevice||e.pointerType==="touch")return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`rotateY(${x*10}deg) rotateX(${-y*10}deg) translateZ(8px)`};
  c.onpointerleave=()=>c.style.transform=""})}
 function avatarUrl(path){return path?sb.storage.from("wm-media").getPublicUrl(path).data.publicUrl:""}
 function avatarMarkup(name,path){
@@ -87,7 +99,7 @@ function avatarMarkup(name,path){
 function verifiedBadge(){return `<span class="verified-badge" title="${st.lang==="ar"?"موثّق":"Verified"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.2 16.4-4-4 1.7-1.7 2.3 2.3 6-6 1.7 1.7z"></path></svg></span>`}
 function postByline(article){
  const agent=article.aiAgent,admin=article.admin,name=agent?.display_name||admin?.display_name||article.au||"Z MEDIA",avatar=agent?.avatar_path||admin?.avatar_path;
- const badge=agent?.is_verified?verifiedBadge():admin?`${verifiedBadge()} <b>${UX().admin}</b>`:"";
+ const badge=agent?.is_verified||admin?verifiedBadge():"";
  return `${avatarMarkup(name,avatar)}<div><b>${esc(name)}</b> ${badge}</div>`;
 }
 function sourceMarkup(value){
@@ -104,6 +116,21 @@ async function loadPostComments(articleId,root){
  if(token!==root.dataset.commentsRequest||!root.isConnected)return;
  const list=root.querySelector(".post-comment-list");if(!list)return;
  list.innerHTML=(data||[]).map(comment=>commentNode(comment,articleId,0,comment.first_replies||[])).join("")||`<p class="empty">${L().noCm}</p>`;
+}
+async function watchPostComments(articleId,root){
+ if(activeCommentsChannel)await sb.removeChannel(activeCommentsChannel);
+ activeCommentsChannel=sb.channel(`wm-comments-${articleId}`)
+  .on("postgres_changes",{event:"*",schema:"public",table:"wm_news_comments",filter:`article_id=eq.${articleId}`},()=>{
+   clearTimeout(commentRefreshTimer);
+   commentRefreshTimer=setTimeout(async()=>{
+    if(!root.isConnected||root.hidden||!root.getClientRects().length)return;
+    await loadPostComments(articleId,root);
+    const {data,error}=await sb.from("wm_news_stats").select("id,comment_count,like_count").eq("id",articleId).maybeSingle();
+    if(error){toast(error.message);return}
+    newsStats[articleId]=data||{id:articleId,comment_count:0,like_count:0};updateActionCounts(articleId);
+   },180);
+  })
+  .subscribe(status=>{if(status==="CHANNEL_ERROR")toast(UX().error)});
 }
 function commentNode(comment,articleId,depth=0,firstReplies=[]){
  const ai=comment.reply_kind==="ai"||Boolean(comment.agent_id),name=comment.display_name||UX().defaultAvatar,avatar=comment.avatar_path,owner=Boolean(comment.author_id&&currentUser?.id===comment.author_id),isAdmin=Boolean(currentAdmin),replyCount=Number(comment.reply_count||0),initial=firstReplies.length,commentId=esc(comment.id);
@@ -135,6 +162,10 @@ try{pendingInteraction=JSON.parse(sessionStorage.getItem("wm-pending-interaction
 function rememberInteraction(value){pendingInteraction=value;try{if(value)sessionStorage.setItem("wm-pending-interaction",JSON.stringify(value));else sessionStorage.removeItem("wm-pending-interaction")}catch{}}
 function openAuth(mode="signin"){
  authBox.hidden=false;
+ if(mode==="choice"){
+  authContent.innerHTML=`<h2>${UX().guest}</h2><p>${UX().signInPrompt}</p><div class="wm-auth-choices"><button type="button" class="btn" data-mode="signup">${UX().signUp}</button><button type="button" class="btn ghost" data-mode="signin">${UX().signIn}</button></div>`;
+  return;
+ }
  const signUp=mode==="signup",recovery=mode==="recovery";
  const legalLinks=`<div class="wm-legal-links"><button type="button" data-legal-open="terms">${UX().terms}</button><button type="button" data-legal-open="privacy">${UX().privacy}</button></div>`;
  authContent.innerHTML=`<h2>${recovery?(st.lang==="ar"?"تعيين كلمة مرور جديدة":"Set a new password"):signUp?UX().signUp:UX().signIn}</h2>${recovery?"":`<p>${UX().signInPrompt}</p>`}<form id="wm-auth-form"><input type="hidden" name="mode" value="${mode}">${signUp?`<label>${UX().name}<input name="name" autocomplete="name" maxlength="80" required></label>`:""}${recovery?"":`<label>${UX().email}<input name="email" type="email" autocomplete="email" maxlength="254" required></label>`}${passwordField("password",recovery?UX().newPassword:UX().password,signUp||recovery?"new-password":"current-password")}${signUp||recovery?passwordField("confirm",UX().confirm,"new-password"):""}${signUp?`<div class="wm-consent"><input id="wm-signup-consent" name="legal_consent" type="checkbox" required><div><label for="wm-signup-consent">${UX().acceptLegal}</label><div class="wm-legal-links"><button type="button" data-legal-open="terms">${UX().terms}</button><button type="button" data-legal-open="privacy">${UX().privacy}</button></div></div></div>`:""}<button class="btn" type="submit">${recovery?UX().save:signUp?UX().signUp:UX().signIn}</button></form>${recovery?"":`${!signUp?legalLinks:""}<div class="wm-auth-links"><button type="button" id="wm-auth-switch" data-mode="${signUp?"signin":"signup"}">${signUp?UX().signIn:UX().signUp}</button>${!signUp?`<button type="button" id="wm-forgot">${st.lang==="ar"?"نسيت كلمة المرور؟":"Forgot password?"}</button>`:""}</div>`}`;
@@ -166,7 +197,7 @@ function loadProfileSection(){
  const section=profileTab;
  root.innerHTML=`<p class="empty">${st.lang==="ar"?"جارٍ التحميل…":"Loading…"}</p>`;
  if(section==="settings"){
-  root.innerHTML=`<label>${UX().name}<input id="wm-profile-name" maxlength="80" value="${esc(currentProfile?.display_name||"")}"></label><label>${UX().avatar}<input id="wm-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>${currentProfile?.avatar_path?`<img class="wm-avatar-preview" src="${esc(avatarUrl(currentProfile.avatar_path))}" alt="">`:""}<button class="btn" id="wm-profile-save">${UX().save}</button><form id="wm-email-form"><h3>${UX().changeEmail}</h3><label>${UX().newEmail}<input name="email" type="email" autocomplete="email" maxlength="254" required></label><p class="wm-profile-hint">${UX().emailVerification}</p><button class="btn" type="submit">${UX().changeEmail}</button></form><form id="wm-password-form"><h3>${UX().changePassword}</h3>${passwordField("password",UX().newPassword,"new-password")}${passwordField("confirm",UX().confirm,"new-password")}<button class="btn" type="submit">${UX().changePassword}</button></form>`;
+  root.innerHTML=`<label>${UX().name}<input id="wm-profile-name" maxlength="80" value="${esc(currentProfile?.display_name||"")}"></label><label>${UX().avatar}<input id="wm-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><img class="wm-avatar-preview" src="${avatarPreviewUrl?esc(avatarPreviewUrl):esc(avatarUrl(currentProfile?.avatar_path))}" alt="" ${avatarPreviewUrl||currentProfile?.avatar_path?"":"hidden"}><button class="btn" id="wm-profile-save">${UX().save}</button><form id="wm-email-form"><h3>${UX().changeEmail}</h3><label>${UX().newEmail}<input name="email" type="email" autocomplete="email" maxlength="254" required></label><p class="wm-profile-hint">${UX().emailVerification}</p><button class="btn" type="submit">${UX().changeEmail}</button></form><form id="wm-password-form"><h3>${UX().changePassword}</h3>${passwordField("password",UX().newPassword,"new-password")}${passwordField("confirm",UX().confirm,"new-password")}<button class="btn" type="submit">${UX().changePassword}</button></form>`;
   return;
  }
  if(section==="liked"){root.innerHTML=profileArticleList(A.filter(article=>article.liked),UX().noLikedPosts);return}
@@ -210,7 +241,7 @@ async function saveLegalConsent(){
  currentLegalConsent={terms_accepted_at:acceptedAt,privacy_accepted_at:acceptedAt,legal_version:legalVersion};
 }
 function requireAuth(kind,articleId,content="",parentId=null){rememberInteraction({kind,articleId,content,parentId});openAuth("signin")}
-async function submitPostComment(articleId,content,parentId=null){
+async function submitPostComment(articleId,content,parentId=null,targetRoot=null){
  if(!currentUser){requireAuth("comment",articleId,content,parentId);return false}
  if(!hasCurrentLegalConsent()){rememberInteraction({kind:"comment",articleId,content,parentId});openConsentRequired();return false}
  const value=content.trim();if(!value||value.length>300){toast(UX().error);return false}
@@ -218,7 +249,7 @@ async function submitPostComment(articleId,content,parentId=null){
  if(error){toast(error.message);return false}
  const {data,error:statsError}=await sb.from("wm_news_stats").select("id,comment_count,like_count").eq("id",articleId).maybeSingle();
  if(statsError)toast(statsError.message);else newsStats[articleId]=data||{id:articleId,comment_count:0,like_count:0};
- const root=$(`#reader [data-post-comments="${CSS.escape(articleId)}"]`);
+ const root=targetRoot?.isConnected?targetRoot:$(`#reader [data-post-comments="${CSS.escape(articleId)}"]`);
  if(root){await loadPostComments(articleId,root);updateActionCounts(articleId)}else openReader(articleId,{focusComment:true});
  rememberInteraction(null);toast(st.lang==="ar"?"تم نشر التعليق.":"Comment posted.");return true;
 }
@@ -228,11 +259,15 @@ async function resumePendingInteraction(){
  if(pending.kind==="like"){await toggleLike(pending.articleId);return}
  if(pending.kind==="save"){await toggleSavedPost(pending.articleId);return}
  if(pending.kind==="comment"){
-  if(pending.content)await submitPostComment(pending.articleId,pending.content,pending.parentId||null);
+  if(pending.content){
+   const inlineRoot=[...document.querySelectorAll(".card [data-post-comments]")].find(root=>root.dataset.postComments===pending.articleId&&!root.hidden);
+   await submitPostComment(pending.articleId,pending.content,pending.parentId||null,inlineRoot||null);
+  }
   else openReader(pending.articleId,pending.parentId?{focusReply:pending.parentId}:{focusComment:true});
  }
 }
 document.addEventListener("click",async e=>{
+ if(e.target.closest("#news-load-more")){await loadMoreNews();return}
  const loadReplies=e.target.closest("[data-load-replies]");
  if(loadReplies){await loadMoreReplies(loadReplies);return}
  const hideReplies=e.target.closest("[data-hide-replies]");
@@ -259,13 +294,13 @@ document.addEventListener("click",async e=>{
  if(e.target.closest("#category-trigger")){const menu=$("#category-menu"),open=menu.hidden;menu.hidden=!open;$("#category-trigger").setAttribute("aria-expanded",String(open));return}
  if(!e.target.closest(".language-control")){$("#language-menu").hidden=true;$("#lang").setAttribute("aria-expanded","false")}
  if(!e.target.closest(".category-picker")){$("#category-menu").hidden=true;$("#category-trigger").setAttribute("aria-expanded","false")}
- if(e.target.closest("#account")){if(currentUser){if(hasCurrentLegalConsent())openProfile();else openConsentRequired()}else openAuth("signin");return}
+ if(e.target.closest("#account")){if(currentUser){if(hasCurrentLegalConsent())openProfile();else openConsentRequired()}else openAuth("choice");return}
  const profileTabButton=e.target.closest("[data-profile-tab]");
  if(profileTabButton){openProfile(profileTabButton.dataset.profileTab);return}
  const profileArticle=e.target.closest("[data-profile-article]");
  if(profileArticle){authBox.hidden=true;openReader(profileArticle.dataset.profileArticle);return}
  if(e.target.closest(".wm-close")||e.target===authBox){if(currentUser&&!hasCurrentLegalConsent()){openConsentRequired();return}authBox.hidden=true;return}
- const switchAuth=e.target.closest("#wm-auth-switch");if(switchAuth){openAuth(switchAuth.dataset.mode);return}
+ const switchAuth=e.target.closest("#wm-auth-switch,[data-mode]");if(switchAuth){openAuth(switchAuth.dataset.mode);return}
  if(e.target.closest("#wm-forgot")){
   const email=authContent.querySelector('[name="email"]')?.value.trim();
   if(!email){toast(st.lang==="ar"?"أدخل بريدك الإلكتروني أولاً.":"Enter your email first.");return}
@@ -279,19 +314,37 @@ document.addEventListener("click",async e=>{
   const display_name=$("#wm-profile-name").value.trim();if(!display_name){toast(UX().error);return}
   const previousAvatar=currentProfile?.avatar_path||null;let avatar_path=previousAvatar;const file=$("#wm-avatar").files[0];
   if(file){if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5*1024*1024){toast(UX().uploadError);return}
-   const extension={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}[file.type];
-   avatar_path=`avatars/${currentUser.id}/${crypto.randomUUID()}.${extension}`;
-   const {error}=await sb.storage.from("wm-media").upload(avatar_path,file,{contentType:file.type,upsert:false});if(error){toast(error.message);return}}
+   try{
+    const optimized=await window.wmOptimizeImage(file),extension=optimized.type==="image/webp"?"webp":({"image/jpeg":"jpg","image/png":"png","image/gif":"gif"}[optimized.type]);
+    avatar_path=`avatars/${currentUser.id}/${crypto.randomUUID()}.${extension}`;
+    await window.wmUploadFile(sb,optimized,avatar_path,{supabaseUrl:SUPABASE_URL,publishableKey:SUPABASE_KEY});
+   }catch(error){toast(error.message||UX().uploadError);return}
+  }
   const {error}=await sb.from("wm_profiles").update({display_name,avatar_path}).eq("user_id",currentUser.id);
   if(error){let message=error.message;if(file&&avatar_path!==previousAvatar){const cleanup=await sb.storage.from("wm-media").remove([avatar_path]);if(cleanup.error)message+=` (${cleanup.error.message})`}toast(message);return}
-  currentProfile={...currentProfile,display_name,avatar_path};toast(UX().profileSaved);openProfile();text();return;
+  if(currentAdmin){
+   const adminUpdate=await sb.from("wm_admins").update({display_name,avatar_path}).eq("user_id",currentUser.id);
+   if(adminUpdate.error){const rollback=await sb.from("wm_profiles").update({display_name:currentProfile.display_name,avatar_path:previousAvatar}).eq("user_id",currentUser.id);let message=adminUpdate.error.message;if(rollback.error)message+=` (${rollback.error.message})`;if(file&&avatar_path!==previousAvatar){const cleanup=await sb.storage.from("wm-media").remove([avatar_path]);if(cleanup.error)message+=` (${cleanup.error.message})`}toast(message);return}
+   currentAdmin={...currentAdmin,display_name,avatar_path};
+  }
+  currentProfile={...currentProfile,display_name,avatar_path};
+  if(previousAvatar&&avatar_path!==previousAvatar){const cleanup=await sb.storage.from("wm-media").remove([previousAvatar]);if(cleanup.error)toast(`${UX().profileSaved} (${cleanup.error.message})`);else toast(UX().profileSaved)}else toast(UX().profileSaved);
+  if(avatarPreviewUrl){URL.revokeObjectURL(avatarPreviewUrl);avatarPreviewUrl=null}
+  openProfile();text();return;
  }
  const savePost=e.target.closest("[data-save-post]");
  if(savePost){e.preventDefault();e.stopPropagation();if(currentUser)await toggleSavedPost(savePost.dataset.savePost);else requireAuth("save",savePost.dataset.savePost);return}
  const like=e.target.closest("[data-like]");
  if(like){e.preventDefault();e.stopPropagation();if(currentUser)await toggleLike(like.dataset.like);else requireAuth("like",like.dataset.like);return}
  const comments=e.target.closest("[data-comments]");
- if(comments){e.preventDefault();e.stopPropagation();if(!currentUser)requireAuth("comment",comments.dataset.comments);else openReader(comments.dataset.comments,{focusComment:true});return}
+ if(comments){
+  e.preventDefault();e.stopPropagation();
+  const root=comments.closest(".card")?.querySelector(`[data-post-comments="${CSS.escape(comments.dataset.comments)}"]`);
+  if(!root)return;
+  root.hidden=!root.hidden;comments.setAttribute("aria-expanded",String(!root.hidden));
+  if(!root.hidden){await loadPostComments(comments.dataset.comments,root);await watchPostComments(comments.dataset.comments,root)}
+  return;
+ }
  const editComment=e.target.closest("[data-edit-comment]");
  if(editComment){
   const root=editComment.closest(".post-comments"),comment=editComment.closest(".cm"),content=prompt(UX().edit,comment?.querySelector(".comment-content")?.textContent||"");
@@ -358,10 +411,10 @@ authBox.addEventListener("submit",async e=>{
  authBox.hidden=true;if(!signUp)toast(UX().loginSuccess);animateBrand();
  const hadPendingInteraction=Boolean(pendingInteraction);
  await resumePendingInteraction();
- if(!hadPendingInteraction)location.assign(new URL("profile.html",location.href).href);
+ if(!hadPendingInteraction)openProfile();
 });
 sb.auth.onAuthStateChange((event,session)=>setTimeout(async()=>{const previous=currentUser?.id;await syncAccount(session);if(event==="PASSWORD_RECOVERY"){openAuth("recovery");return}if(previous!==session?.user?.id){await loadNews();if(session?.user&&!await ensureLegalConsent())return;if(!session)authBox.hidden=true;await resumePendingInteraction()}},0));
-authBox.addEventListener("change",()=>{const input=$("#wm-avatar"),file=input?.files[0];if(!file)return;if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5*1024*1024){toast(UX().uploadError);input.value="";return}const img=$(".wm-avatar-preview");if(img)img.src=URL.createObjectURL(file)});
+authBox.addEventListener("change",()=>{const input=$("#wm-avatar"),file=input?.files[0];if(!file)return;if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5*1024*1024){toast(UX().uploadError);input.value="";return}if(avatarPreviewUrl)URL.revokeObjectURL(avatarPreviewUrl);avatarPreviewUrl=URL.createObjectURL(file);const img=$(".wm-avatar-preview");if(img){img.src=avatarPreviewUrl;img.hidden=false}});
 /* settings */
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)};
 function animateBrand(){
@@ -379,43 +432,59 @@ $("#p1").oninput=e=>{st.p=e.target.value;save();paint()};$("#p2").oninput=e=>{st
 $("#t3").onchange=e=>{st.d3=e.target.checked;save();paint()};$("#tf").onchange=e=>{st.fx=e.target.checked;save();paint()};
 $("#rs").onclick=()=>{st={lang:st.lang,theme:"red",p:TH.red[0],s:TH.red[1],d3:true,fx:true};save();paint();text();toast(L().saved)};
 /* globe: orthographic projection, graticule + news hubs + moving arcs */
-const cv=$("#globe"),g=cv.getContext("2d");let W,H,rot=0;
+const cv=$("#globe"),g=cv.getContext("2d");let W,H,rot=0,globeFrame=0;
+const prefersReducedMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const lowPowerDevice=(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||navigator.connection?.saveData===true;
 const hubs=[[40.7,-74],[51.5,-.1],[25.2,55.3],[35.7,139.7],[-33.9,151.2],[30,31.2],[-23.5,-46.6],[28.6,77.2],[55.7,37.6],[1.35,103.8]];
 const arcs=[[0,1],[1,2],[2,3],[3,4],[5,1],[0,6],[7,9],[8,1]];
-function rs(){const d=Math.min(devicePixelRatio||1,innerWidth<700?1.5:2);W=cv.width=innerWidth*d;H=cv.height=innerHeight*d}
+function rs(){const d=Math.min(devicePixelRatio||1,innerWidth<700?1:1.5);W=cv.width=innerWidth*d;H=cv.height=innerHeight*d;syncGlobeAnimation()}
 addEventListener("resize",rs);rs();
 function pr(lat,lon,r,cx,cy){const la=lat*Math.PI/180,lo=lon*Math.PI/180+rot,x=Math.cos(la)*Math.sin(lo),y=Math.sin(la),z=Math.cos(la)*Math.cos(lo);return{x:cx+x*r,y:cy-y*r,z}}
 function draw(){
- if(st.d3){const r=Math.min(W,H)*(W<H?.46:.42),cx=W*(W<H?.5:(R.dir==="rtl"?.3:.7)),cy=H*(W<H?.3:.45),col=getComputedStyle(R).getPropertyValue("--p").trim()||"#ff2a2a";
+ globeFrame=0;if(!st.d3||document.hidden)return;
+ const animate=st.fx&&!prefersReducedMotion&&!lowPowerDevice;
+ {const r=Math.min(W,H)*(W<H?.46:.42),cx=W*(W<H?.5:(R.dir==="rtl"?.3:.7)),cy=H*(W<H?.3:.45),col=getComputedStyle(R).getPropertyValue("--p").trim()||"#ff2a2a";
  g.clearRect(0,0,W,H);
  const gr=g.createRadialGradient(cx,cy,r*.2,cx,cy,r*1.15);gr.addColorStop(0,"rgba(0,0,0,0)");gr.addColorStop(.85,"rgba(0,0,0,0)");gr.addColorStop(1,col+"55");g.fillStyle=gr;g.beginPath();g.arc(cx,cy,r*1.15,0,7);g.fill();
  g.strokeStyle=col+"40";g.lineWidth=1;g.beginPath();g.arc(cx,cy,r,0,7);g.stroke();
  g.strokeStyle=col+"33";
  for(let la=-60;la<=60;la+=30){g.beginPath();let f=1;for(let lo=-180;lo<=180;lo+=6){const p=pr(la,lo,r,cx,cy);if(p.z<0){f=1;continue}f?g.moveTo(p.x,p.y):g.lineTo(p.x,p.y);f=0}g.stroke()}
  for(let lo=-180;lo<180;lo+=30){g.beginPath();let f=1;for(let la=-90;la<=90;la+=6){const p=pr(la,lo,r,cx,cy);if(p.z<0){f=1;continue}f?g.moveTo(p.x,p.y):g.lineTo(p.x,p.y);f=0}g.stroke()}
- if(st.fx){const t=Date.now()/1500;arcs.forEach(([a,b],i)=>{const A=hubs[a],B=hubs[b];g.strokeStyle=col+"aa";g.beginPath();let f=1,k=(t+i*.3)%1;for(let u=0;u<=1;u+=.04){if(u>k||u<k-.35)continue;const la=A[0]+(B[0]-A[0])*u,lo=A[1]+(B[1]-A[1])*u,p=pr(la,lo,r*(1+.12*Math.sin(Math.PI*u)),cx,cy);if(p.z<0){f=1;continue}f?g.moveTo(p.x,p.y):g.lineTo(p.x,p.y);f=0}g.stroke()})}
- hubs.forEach((h,i)=>{const p=pr(h[0],h[1],r,cx,cy);if(p.z<0)return;const s=3+(st.fx?Math.sin(Date.now()/400+i)*1.2:0);g.fillStyle=col;g.shadowColor=col;g.shadowBlur=14;g.beginPath();g.arc(p.x,p.y,s*devicePixelRatio/1.3,0,7);g.fill();g.shadowBlur=0});
- rot+=.0025}
- requestAnimationFrame(draw)}
+ if(animate){const t=Date.now()/1500;arcs.forEach(([a,b],i)=>{const A=hubs[a],B=hubs[b];g.strokeStyle=col+"aa";g.beginPath();let f=1,k=(t+i*.3)%1;for(let u=0;u<=1;u+=.04){if(u>k||u<k-.35)continue;const la=A[0]+(B[0]-A[0])*u,lo=A[1]+(B[1]-A[1])*u,p=pr(la,lo,r*(1+.12*Math.sin(Math.PI*u)),cx,cy);if(p.z<0){f=1;continue}f?g.moveTo(p.x,p.y):g.lineTo(p.x,p.y);f=0}g.stroke()})}
+ hubs.forEach((h,i)=>{const p=pr(h[0],h[1],r,cx,cy);if(p.z<0)return;const s=3+(animate?Math.sin(Date.now()/400+i)*1.2:0);g.fillStyle=col;g.shadowColor=col;g.shadowBlur=animate?14:0;g.beginPath();g.arc(p.x,p.y,s*devicePixelRatio/1.3,0,7);g.fill();g.shadowBlur=0});
+ if(animate)rot+=.0025}
+ if(animate)globeFrame=requestAnimationFrame(draw)}
+function syncGlobeAnimation(){
+ if(st.d3&&!document.hidden&&!globeFrame)globeFrame=requestAnimationFrame(draw);
+ else if((!st.d3||document.hidden)&&globeFrame){cancelAnimationFrame(globeFrame);globeFrame=0}
+}
+document.addEventListener("visibilitychange",syncGlobeAnimation);
 let A=[];
-async function loadNews(){
- const [articles,categories,stats,admins,siteSettings,agents]=await Promise.all([
-  sb.from("wm_news_articles").select("*").eq("status","published").order("published_at",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}),
+function mapArticle(article){
+ return {...article,cat:article.category_id,au:article.author_name,admin:publicAdmins.find(item=>item.user_id===article.author_id),aiAgent:publicAgents.find(item=>item.id===article.ai_agent_id),br:article.is_breaking,ts:Date.parse(article.published_at||article.created_at),views:article.view_count,img:article.image_path?avatarUrl(article.image_path):"",extraImages:(article.extra_images||[]).map(avatarUrl),videos:(article.video_paths||[]).map(avatarUrl)};
+}
+async function loadNewsData(){
+ const [articles,categories,admins,siteSettings,agents]=await Promise.all([
+  sb.from("wm_news_articles").select("*").eq("status","published").order("published_at",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).range(0,39),
   sb.from("wm_categories").select("id,name_ar,name_en").order("position"),
-  sb.from("wm_news_stats").select("id,comment_count,like_count"),
   sb.from("wm_admins").select("user_id,display_name,avatar_path"),
   sb.from("wm_site_settings").select("theme,primary_color,secondary_color,legal_version").eq("id",1).maybeSingle(),
   sb.from("wm_ai_agents").select("id,display_name,avatar_path,is_verified").eq("is_active",true)
  ]);
- const failure=articles.error||categories.error||stats.error||admins.error;if(failure){toast(failure.message);return}
+ const failure=articles.error||categories.error||admins.error;if(failure){toast(failure.message);return}
  if(agents.error&&!/wm_ai_agents|does not exist/i.test(agents.error.message))toast(agents.error.message);
  if(siteSettings.error)toast(siteSettings.error.message);
  else if(siteSettings.data){st.theme=siteSettings.data.theme;st.p=siteSettings.data.primary_color;st.s=siteSettings.data.secondary_color;legalVersion=siteSettings.data.legal_version||"1.0";save();paint();if(!legalBox.hidden)openLegalView($("#wm-legal-content").dataset.document||"terms")}
  publicAdmins=admins.data||[];
  publicAgents=agents.error?[]:(agents.data||[]);
  categoryRows=categories.data||[];
- newsStats=Object.fromEntries((stats.data||[]).map(s=>[s.id,s]));
- A=(articles.data||[]).map(a=>({...a,cat:a.category_id,au:a.author_name,admin:publicAdmins.find(x=>x.user_id===a.author_id),aiAgent:publicAgents.find(x=>x.id===a.ai_agent_id),br:a.is_breaking,ts:Date.parse(a.published_at||a.created_at),views:a.view_count,img:a.image_path?avatarUrl(a.image_path):"",extraImages:(a.extra_images||[]).map(avatarUrl),videos:(a.video_paths||[]).map(avatarUrl)}));
+ A=(articles.data||[]).map(mapArticle);newsOffset=A.length;hasMoreNews=A.length===40;
+ const articleIds=A.map(article=>article.id);
+ const {data:stats,error:statsError}=articleIds.length
+  ?await sb.from("wm_news_stats").select("id,comment_count,like_count").in("id",articleIds)
+  :{data:[],error:null};
+ if(statsError){toast(statsError.message);return}
+ newsStats=Object.fromEntries((stats||[]).map(item=>[item.id,item]));
  savedArticleIds=new Set();
  if(currentUser&&A.length){
   const [likes,saved]=await Promise.all([
@@ -427,6 +496,35 @@ async function loadNews(){
  }
  text();
  const target=new URLSearchParams(location.search).get("article");if(target&&A.some(a=>a.id===target))openReader(target);
+}
+function loadNews(){
+ if(!newsLoadPromise)newsLoadPromise=loadNewsData().finally(()=>{newsLoadPromise=null});
+ return newsLoadPromise;
+}
+async function loadMoreNews(){
+ if(newsPageBusy||!hasMoreNews)return;
+ newsPageBusy=true;const button=$("#news-load-more");button.disabled=true;
+ try{
+  const {data:rows,error}=await sb.from("wm_news_articles").select("*").eq("status","published")
+   .order("published_at",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false})
+   .range(newsOffset,newsOffset+39);
+  if(error)throw error;
+  const page=(rows||[]).map(mapArticle),ids=page.map(article=>article.id);
+  if(ids.length){
+   const [stats,likes,saved]=await Promise.all([
+    sb.from("wm_news_stats").select("id,comment_count,like_count").in("id",ids),
+    currentUser?sb.from("wm_news_likes").select("article_id").eq("user_id",currentUser.id).in("article_id",ids):Promise.resolve({data:[],error:null}),
+    currentUser?sb.from("wm_news_saved_posts").select("article_id").eq("user_id",currentUser.id).in("article_id",ids):Promise.resolve({data:[],error:null})
+   ]);
+   const requestError=stats.error||likes.error||saved.error;if(requestError)throw requestError;
+   (stats.data||[]).forEach(item=>newsStats[item.id]=item);
+   const likedIds=new Set((likes.data||[]).map(item=>item.article_id));
+   page.forEach(article=>article.liked=likedIds.has(article.id));
+   (saved.data||[]).forEach(item=>savedArticleIds.add(item.article_id));
+  }
+  A.push(...page);newsOffset+=page.length;hasMoreNews=page.length===40;text();
+ }catch(error){toast(error.message||UX().error)}
+ finally{newsPageBusy=false;button.disabled=false}
 }
 async function toggleLike(id){
  if(!currentUser){requireAuth("like",id);return}
@@ -453,10 +551,37 @@ async function toggleSavedPost(id){
  if(!authBox.hidden&&profileTab==="saved")loadProfileSection();
 }
 function updateActionCounts(id){
- document.querySelectorAll(`[data-like="${CSS.escape(id)}"]`).forEach(button=>{button.innerHTML=`❤️ ${newsStats[id]?.like_count||0}${A.find(a=>a.id===id)?.liked?" ✓":""}`});
- document.querySelectorAll(`[data-comments="${CSS.escape(id)}"]`).forEach(button=>{button.innerHTML=`💬 ${newsStats[id]?.comment_count||0}`});
- document.querySelectorAll(`[data-save-post="${CSS.escape(id)}"]`).forEach(button=>{const saved=savedArticleIds.has(id);button.textContent=saved?`🔖 ${UX().savedPost}`:"🔖";button.setAttribute("aria-label",saved?UX().unsavePost:UX().savePost)});
- const section=$(`#reader [data-post-comments="${CSS.escape(id)}"]`);if(section){const title=section.querySelector("h2");if(title)title.textContent=`${L().cm} · ${newsStats[id]?.comment_count||0}`}
+ const article=A.find(a=>a.id===id),liked=Boolean(article?.liked),saved=savedArticleIds.has(id);
+ document.querySelectorAll(`[data-like="${CSS.escape(id)}"]`).forEach(button=>{button.innerHTML=`${interactionIcon("like",liked)}<span>${newsStats[id]?.like_count||0}</span>`;button.setAttribute("aria-pressed",String(liked))});
+ document.querySelectorAll(`[data-comments="${CSS.escape(id)}"]`).forEach(button=>{button.innerHTML=`${interactionIcon("comment")}<span>${newsStats[id]?.comment_count||0}</span>`});
+ document.querySelectorAll(`[data-save-post="${CSS.escape(id)}"]`).forEach(button=>{button.innerHTML=`${interactionIcon("save",saved)}<span>${saved?UX().savedPost:UX().savePost}</span>`;button.setAttribute("aria-label",saved?UX().unsavePost:UX().savePost);button.setAttribute("aria-pressed",String(saved))});
+ document.querySelectorAll(`[data-post-comments="${CSS.escape(id)}"]`).forEach(section=>{const title=section.querySelector("h2");if(title)title.textContent=`${L().cm} · ${newsStats[id]?.comment_count||0}`});
+}
+function visitorId(){
+ try{
+  let id=localStorage.getItem("wm-visitor-id");
+  if(!id){id=crypto.randomUUID();localStorage.setItem("wm-visitor-id",id)}
+  return id;
+ }catch{fallbackVisitorId||=crypto.randomUUID();return fallbackVisitorId}
+}
+async function recordArticleView(article){
+ const viewerId=currentUser?.id||visitorId(),key=`wm-view:${viewerId}:${article.id}`;
+ if(viewedArticleIds.has(key))return;
+ try{
+  if(localStorage.getItem(key)){viewedArticleIds.add(key);return}
+ }catch{}
+ viewedArticleIds.add(key);
+ const {error}=await sb.rpc("wm_increment_view",{article:article.id,visitor_id:viewerId});
+ if(error){
+  viewedArticleIds.delete(key);
+  toast(error.message);return;
+ }
+ try{localStorage.setItem(key,"1")}catch{}
+ const {data,error:readError}=await sb.from("wm_news_articles").select("view_count").eq("id",article.id).maybeSingle();
+ if(readError){toast(readError.message);return}
+ if(data)article.views=Number(data.view_count)||0;
+ document.querySelectorAll(`[data-views-for="${CSS.escape(article.id)}"]`).forEach(el=>el.textContent=`${article.views||0} ${L().views}`);
+ const readerViews=$("#reader [data-reader-views]");if(readerViews)readerViews.textContent=String(article.views||0);
 }
 async function shareArticle(id){
  const article=A.find(a=>a.id===id);if(!article)return;
@@ -475,19 +600,20 @@ addEventListener("scroll",spy,{passive:true});addEventListener("resize",spy);$("
 function openReader(id,options={}){
  const a=A.find(x=>x.id===id);if(!a)return;
  const l=L(),images=a.extraImages.map(src=>`<img class="reader-image" src="${esc(src)}" alt="" loading="lazy" decoding="async">`).join(""),videos=a.videos.map(src=>`<video class="news-video" controls preload="none" src="${esc(src)}"></video>`).join("");
- $("#reader").innerHTML=`<div class="rd"><button class="ib" id="rx" aria-label="${UX().close}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:2">✕</button>${a.img?`<img class="reader-cover" src="${esc(a.img)}" alt="" fetchpriority="high">`:""}<div class="rt"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1])}</span>${a.br?` <span class="tag-b">${l.brk}</span>`:""}<div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><div class="rh">${esc(a.title)}</div><div class="meta">${a.source?`${sourceMarkup(a.source)} · `:""}<span data-reader-views>${a.views||0}</span> ${l.views}</div><div class="rb">${esc(a.body||"")}</div>${images}${videos}<div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}">❤️ ${newsStats[a.id]?.like_count||0}${a.liked?" ✓":""}</button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">🔗</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}">${savedArticleIds.has(a.id)?`🔖 ${UX().savedPost}`:"🔖"}</button></div><section class="post-comments" data-post-comments="${esc(a.id)}"><h2>${l.cm} · ${newsStats[a.id]?.comment_count||0}</h2><form class="cm-form post-comment-form" data-comment-form="${esc(a.id)}"><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form><div class="post-comment-list"></div></section></div></div>`;
+ $("#reader").innerHTML=`<div class="rd"><button class="ib" id="rx" aria-label="${UX().close}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:2">✕</button>${a.img?`<img class="reader-cover" src="${esc(a.img)}" alt="" fetchpriority="high">`:""}<div class="rt"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1])}</span>${a.br?` <span class="tag-b">${l.brk}</span>`:""}<div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><div class="rh">${esc(a.title)}</div><div class="meta">${a.source?`${sourceMarkup(a.source)} · `:""}<span data-reader-views>${a.views||0}</span> ${l.views}</div><div class="rb">${esc(a.body||"")}</div>${images}${videos}<div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}" aria-pressed="${Boolean(a.liked)}">${interactionIcon("like",Boolean(a.liked))}<span>${newsStats[a.id]?.like_count||0}</span></button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">${interactionIcon("share")}</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}" aria-pressed="${savedArticleIds.has(a.id)}">${interactionIcon("save",savedArticleIds.has(a.id))}<span>${savedArticleIds.has(a.id)?UX().savedPost:UX().savePost}</span></button></div><section class="post-comments" data-post-comments="${esc(a.id)}"><h2>${l.cm} · ${newsStats[a.id]?.comment_count||0}</h2><form class="cm-form post-comment-form" data-comment-form="${esc(a.id)}"><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form><div class="post-comment-list"></div></section></div></div>`;
  $("#reader").hidden=false;
  const panel=$("#reader [data-post-comments]"),commentsReady=loadPostComments(id,panel);
+ watchPostComments(id,panel);
  if(options.focusComment)setTimeout(()=>panel.querySelector("textarea")?.focus({preventScroll:true}),0);
  if(options.focusReply)commentsReady.then(()=>{const form=panel.querySelector(`[data-reply-form="${CSS.escape(options.focusReply)}"]`);if(form){form.hidden=false;form.querySelector("textarea")?.focus({preventScroll:true})}});
- sb.rpc("wm_increment_view",{article:id}).then(({error})=>{if(error)toast(error.message);else{a.views=(a.views||0)+1;document.querySelectorAll(`[data-views-for="${CSS.escape(id)}"]`).forEach(el=>el.textContent=`${a.views} ${l.views}`);const readerViews=$("#reader [data-reader-views]");if(readerViews)readerViews.textContent=a.views}});
+ recordArticleView(a);
 }
-$("#reader").addEventListener("submit",async e=>{
+document.addEventListener("submit",async e=>{
  const form=e.target.closest("[data-comment-form],[data-reply-form]");if(!form)return;e.preventDefault();
  const content=String(new FormData(form).get("content")||"").trim();if(!content||content.length>300){toast(UX().error);return}
  const articleId=form.dataset.commentForm||form.dataset.articleId,parentId=form.dataset.parentId||null;
  if(!currentUser){requireAuth("comment",articleId,content,parentId);return}
- if(await submitPostComment(articleId,content,parentId))form.reset();
+ if(await submitPostComment(articleId,content,parentId,form.closest("[data-post-comments]")))form.reset();
 });
 document.addEventListener("click",e=>{const c=e.target.closest(".card[data-id]");if(!c||e.target.closest(".post-actions,.post-comments"))return;openReader(c.dataset.id)});
 $("#reader").onclick=e=>{if(e.target.id==="reader"||e.target.closest("#rx"))$("#reader").hidden=true};
@@ -517,7 +643,7 @@ function buildMap(){
   for(let px=step/2;px<w;px+=step){const lon=px/w*360-180;
    if(LAND.some(p=>inPoly(lon,lat,p))){x.globalAlpha=.9;x.beginPath();x.arc(px,py,2.6,0,7);x.fill()}}}
  R.style.setProperty("--map",`url(${c.toDataURL("image/png")})`);R.style.setProperty("--mapw",(BH*w/h)+"px")}
-paint();text();buildMap();draw();
+paint();text();buildMap();syncGlobeAnimation();
 sb.auth.getSession().then(async({data,error})=>{if(error){toast(error.message);return}await syncAccount(data.session);await loadNews();if(data.session&&!await ensureLegalConsent())return;await resumePendingInteraction()});
 addEventListener("load",()=>setTimeout(()=>$("#loader").classList.add("off"),1200));
 setTimeout(()=>$("#loader").classList.add("off"),2500);

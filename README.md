@@ -14,10 +14,10 @@ The public news CRUD, comments, likes, media operations, and admin user list use
 
 ## Supabase SQL and Auth
 
-1. Review and run the complete `supabase.sql` file in the Supabase SQL Editor as the project owner. It is idempotent for the existing database schema, does not drop existing tables, and provisions the profile, administrator, category, news, comment, like, statistics, RLS, Storage, and post-watermark setup.
+1. Review and run the complete `supabase.sql` file in the Supabase SQL Editor as the project owner. It is additive and safe to re-run for the existing database schema; it does not drop existing tables or user data. It provisions the profile, administrator, category, news, comment, like, view-deduplication, statistics, RLS, Storage, and post-watermark setup. It also enrolls comments in `supabase_realtime` when that publication exists.
 2. In **Authentication → URL Configuration**, set the production Site URL and allow the exact root callback URL for the deployed site (for example `https://your-site.example/`) and `http://localhost:3000/`. Registration confirmation and password recovery both return to that URL. Email changes use the same verified-email redirect.
 3. Configure Auth email confirmation and delivery/SMTP in the Supabase Dashboard. This UI uses email/password Auth; phone login is not enabled. The `SUPABASE_PUBLISHABLE_KEY` is safe for browser use only because RLS is enabled.
-4. SQL creates the public `wm-media` Storage bucket with a 100 MiB object cap and image/video MIME allowlist. Public news media is readable; users can manage files only in their own `avatars/<auth-user-id>/` path, and administrators can manage files in `news/`.
+4. SQL creates the public `wm-media` Storage bucket with a 100 MiB object cap and image/video MIME allowlist. Public news media is readable; users can manage files only in their own `avatars/<auth-user-id>/` path, and administrators can manage files in `news/` and AI avatars.
 
 ## The three administrator accounts
 
@@ -60,7 +60,7 @@ The public news CRUD, comments, likes, media operations, and admin user list use
 ## Delivered behavior and test limits
 
 - Locale menu switches Arabic/RTL and English/LTR; the category filter is a dark red/black floating menu.
-- Visitors can search, filter, read, and share published news. Likes, saved posts, and article-specific comments require sign-in; ownership and admin permissions are enforced in RLS.
-- After successful sign-in or registration with an active session, the user is redirected to `profile.html`, which shows their avatar, name, and published articles. The home-page account dialog also retains liked/saved articles, display-name/avatar editing, email change with Supabase verification, password change, and sign-out. Supabase Auth persists its session in browser storage by default.
+- Visitors can search, filter, read, and share published news. Full article text and inline comments are available on the home page; commenting, liking, and saving require sign-in. Ownership and admin permissions are enforced in RLS.
+- After successful sign-in or registration with an active session, the existing home-page profile dialog opens. It provides liked/saved articles, display-name/avatar editing, email change with Supabase verification, password change, and sign-out. Supabase Auth persists its session in browser storage by default.
 - The existing admin page retains its structure and now has a logo intro, password visibility toggle, authenticated news/media/category/comment/user/admin management, and database-derived stats.
-- Browser images are lazy-loaded; videos are deferred until playback. The additive saved-post table and its RLS policies are provisioned by `supabase.sql`. SQL/database end-to-end behavior requires applying the SQL and configuring the Supabase Auth project. Do not claim account, upload, or RLS flows have passed until tested against that configured project.
+- Browser images are lazy-loaded; videos are deferred until playback. Article views are deduplicated per signed-in account or persistent anonymous browser ID, and the home page loads 40 articles at a time. Images are resized and converted to WebP when supported, with cancellable upload progress. SQL/database end-to-end behavior requires applying the SQL and configuring the Supabase Auth project. Do not claim account, upload, or RLS flows have passed until tested against that configured project.
