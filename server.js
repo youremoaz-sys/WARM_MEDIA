@@ -2,6 +2,7 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import cors from "cors";
+import compression from "compression";
 import dotenv from "dotenv";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
@@ -37,6 +38,7 @@ const allowedOrigins = new Set(
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
+app.use(compression());
 app.use(
   helmet({
     contentSecurityPolicy: false,

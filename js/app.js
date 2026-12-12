@@ -1,9 +1,13 @@
 const $=s=>document.querySelector(s),R=document.documentElement;
 const SUPABASE_URL="https://jntlxhkftcdbepkfppdi.supabase.co",SUPABASE_KEY="sb_publishable_KIyYdrrserJ07BVMm8BDhw_Phb-X7No";
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let currentUser=null,currentProfile=null,currentAdmin=null,currentLegalConsent=null,newsStats={},categoryNames=[],categoryRows=[],publicAdmins=[],publicAgents=[],newsSearch="",newsCategory="",commentsRequest=0,pendingInteraction=null,savedArticleIds=new Set(),profileTab="posts",activeCommentsChannel=null,commentRefreshTimer=null,viewedArticleIds=new Set(),newsOffset=0,hasMoreNews=false,newsPageBusy=false,avatarPreviewUrl=null,newsLoadPromise=null,fallbackVisitorId=null;
+let currentUser=null,currentProfile=null,currentAdmin=null,currentLegalConsent=null,newsStats={},categoryNames=[],categoryRows=[],publicAdmins=[],publicAgents=[],newsSearch="",newsCategory="",commentsRequest=0,pendingInteraction=null,savedArticleIds=new Set(),profileTab="posts",activeCommentsChannel=null,commentRefreshTimer=null,viewedArticleIds=new Set(),newsOffset=0,hasMoreNews=false,newsPageBusy=false,avatarPreviewUrl=null,newsLoadPromise=null,fallbackVisitorId=null,spyFrame=0;
+const NEWS_PAGE_SIZE=12;
+const NEWS_COLUMNS="id,title,body,category_id,author_id,author_name,source,image_path,extra_images,video_paths,is_breaking,published_at,created_at,view_count,ai_agent_id,ai_scheduled_post_id";
 const U={ar:{account:"الحساب",guest:"زائر",loadMore:"تحميل أخبار أقدم",signIn:"تسجيل الدخول",signUp:"إنشاء حساب",signOut:"تسجيل الخروج",profile:"الملف الشخصي",email:"البريد الإلكتروني",password:"كلمة المرور",showPassword:"إظهار كلمة المرور",hidePassword:"إخفاء كلمة المرور",newPassword:"كلمة المرور الجديدة",confirm:"تأكيد كلمة المرور",name:"الاسم",avatar:"الصورة الشخصية",save:"حفظ",savePost:"حفظ المنشور",savedPost:"محفوظ",unsavePost:"إزالة من المحفوظات",posts:"منشوراتي",likedPosts:"أعجبتني",savedPosts:"المحفوظات",accountSettings:"إعدادات الحساب",noPosts:"لا توجد منشورات بعد.",noLikedPosts:"لم تعجبك منشورات بعد.",noSavedPosts:"لا توجد منشورات محفوظة.",changeEmail:"تغيير البريد الإلكتروني",newEmail:"البريد الإلكتروني الجديد",changePassword:"تغيير كلمة المرور",emailVerification:"سيُرسل رابط تحقق إلى بريدك الجديد.",emailChanged:"تم إرسال رابط التحقق إلى البريد الجديد.",close:"إغلاق",error:"تعذر إكمال العملية.",authError:"تحقق من البيانات المدخلة.",authRequired:"يلزم تسجيل الدخول للتفاعل.",signInPrompt:"سجّل الدخول أو أنشئ حسابًا للمتابعة.",registered:"تم إنشاء الحساب وتسجيل الدخول بنجاح.",loginSuccess:"مرحباً بك! تم تسجيل الدخول بنجاح.",verifyEmail:"تحقق من بريدك لتأكيد الحساب، ثم سجّل الدخول.",resetSent:"تم إرسال رابط استعادة كلمة المرور.",passwordChanged:"تم تحديث كلمة المرور.",profileSaved:"تم تحديث الملف الشخصي.",commentDeleted:"تم حذف التعليق.",commentUpdated:"تم تعديل التعليق.",likes:"إعجاب",comments:"تعليقات",send:"نشر التعليق",commentPlaceholder:"اكتب تعليقك…",search:"ابحث في الأخبار",allCategories:"كل التصنيفات",language:"تغيير اللغة",share:"مشاركة",copyLink:"نسخ الرابط",copied:"تم نسخ الرابط",admin:"Admin",adminPanel:"لوحة تحكم الأدمن",terms:"شروط الاستخدام",privacy:"سياسة الخصوصية",acceptLegal:"أوافق على شروط الاستخدام وسياسة الخصوصية",consentRequired:"يجب الموافقة على الشروط وسياسة الخصوصية للمتابعة.",updatedLegal:"تم تحديث الشروط أو سياسة الخصوصية. راجع النص الحالي ووافق للمتابعة.",continue:"متابعة",legalSaved:"تم حفظ موافقتك.",edit:"تعديل",delete:"حذف",cancel:"إلغاء",uploadError:"الملف غير مدعوم أو حجمه أكبر من 100MB.",defaultAvatar:"مستخدم"},en:{account:"Account",guest:"Guest",loadMore:"Load older news",signIn:"Sign in",signUp:"Create account",signOut:"Sign out",profile:"Profile",email:"Email",password:"Password",showPassword:"Show password",hidePassword:"Hide password",newPassword:"New password",confirm:"Confirm password",name:"Name",avatar:"Profile photo",save:"Save",savePost:"Save post",savedPost:"Saved",unsavePost:"Remove saved post",posts:"My posts",likedPosts:"Liked",savedPosts:"Saved",accountSettings:"Account settings",noPosts:"No posts yet.",noLikedPosts:"You haven't liked any posts yet.",noSavedPosts:"No saved posts yet.",changeEmail:"Change email",newEmail:"New email address",changePassword:"Change password",emailVerification:"A verification link will be sent to your new email.",emailChanged:"A verification link was sent to your new email.",close:"Close",error:"Could not complete the request.",authError:"Check the information and try again.",authRequired:"Sign in is required to interact.",signInPrompt:"Sign in or create an account to continue.",registered:"Account created and signed in.",loginSuccess:"Welcome! You are now signed in.",verifyEmail:"Confirm your email, then sign in.",resetSent:"Password reset email sent.",passwordChanged:"Password updated.",profileSaved:"Profile updated.",commentDeleted:"Comment deleted.",commentUpdated:"Comment updated.",likes:"Like",comments:"Comments",send:"Post comment",commentPlaceholder:"Write your comment…",search:"Search news",allCategories:"All categories",language:"Change language",share:"Share",copyLink:"Copy link",copied:"Link copied",admin:"Admin",adminPanel:"Admin dashboard",terms:"Terms of use",privacy:"Privacy policy",acceptLegal:"I agree to the Terms of Use and Privacy Policy",consentRequired:"You must accept the terms and privacy policy to continue.",updatedLegal:"The terms or privacy policy have changed. Review the current documents and accept to continue.",continue:"Continue",legalSaved:"Your consent has been saved.",edit:"Edit",delete:"Delete",cancel:"Cancel",uploadError:"Unsupported file or size exceeds 100MB.",defaultAvatar:"User"}};
 const LEGAL={ar:{terms:{title:"شروط الاستخدام",sections:[["استخدام المنصة","تُقدَّم Z MEDIA لعرض الأخبار والمحتوى والتفاعل معه. باستخدامك للموقع، توافق على هذه الشروط وعلى الالتزام بالقوانين المعمول بها."],["الحسابات والمحتوى","أنت مسؤول عن صحة معلومات حسابك وعن المحتوى الذي تنشره. لا تنشر مواد غير قانونية أو مضللة عمدًا أو تنتهك حقوق الآخرين أو خصوصيتهم. لا تشارك كلمة مرورك مع أحد."],["التعليقات والإشراف","قد تُعرض التعليقات والملفات الشخصية علنًا. يمكن للمسؤولين إزالة المحتوى المخالف أو حظر الحسابات التي تسيء استخدام المنصة. لا تمنح صفة المسؤول أو التوثيق إلا بقرار إداري موثوق."],["المحتوى الإخباري","تُعرض الأخبار لأغراض إعلامية. قد تتغير المعلومات أو تُصحح، ولا تمثل المواد المنشورة ضمانًا لاكتمالها أو دقتها في كل وقت."],["التوفر والتغييرات","قد تتوقف بعض الوظائف مؤقتًا للصيانة أو لأسباب تقنية. يجوز تحديث الشروط عند الحاجة؛ وتُطلب الموافقة مجددًا عند تغيير رقم الإصدار."],["التواصل والإنهاء","يمكنك التوقف عن استخدام المنصة في أي وقت. لمعالجة طلب متعلق بحسابك أو محتواك، تواصل مع إدارة Z MEDIA عبر قناة الدعم التي توفرها المنصة."]]},privacy:{title:"سياسة الخصوصية",sections:[["البيانات التي نجمعها","عند إنشاء حساب، يعالج Supabase بيانات المصادقة مثل البريد الإلكتروني، ويُخزَّن اسم العرض والصورة الشخصية في ملف الحساب. عند استخدام التفاعلات، تُحفظ التعليقات والإعجابات ومعرّف الخبر ووقت الإنشاء."],["كيف تُستخدم البيانات","تُستخدم البيانات لإنشاء الحساب وإدارته، وعرض الملف الشخصي والتعليقات، وحفظ الإعجابات، وتأمين المنصة، وإدارة المحتوى. لا نخزن كلمات المرور كنص مكشوف؛ تتم المصادقة عبر Supabase Auth."],["المحتوى الظاهر للآخرين","الأخبار المنشورة والتعليقات وأسماء العرض والصور المرتبطة بها قد تكون مرئية للزوار. البريد الإلكتروني وبيانات المصادقة ليست جزءًا من المحتوى العام."],["التخزين والخدمات","تُعالج البيانات في قاعدة بيانات Supabase وStorage الخاصة بالمشروع. تُخزَّن تفضيلات اللغة والثيم محليًا في متصفحك، كما يستخدم الموقع جلسة Supabase لإبقائك مسجلًا عند اختيارك ذلك."],["الأمان والمشاركة","تُطبَّق سياسات صلاحيات على قاعدة البيانات والملفات، وتُحفظ مفاتيح الإدارة السرية على الخادم فقط. لا توجد حماية تقنية مضمونة بالكامل. قد تُعالَج البيانات بواسطة مزود الخدمة لتشغيل خدماته، ولا نبيع بيانات الحسابات."],["الاحتفاظ والتحكم","يمكنك تعديل اسمك وصورتك من الملف الشخصي. تبقى البيانات ما دام الحساب والمحتوى قائمين، ما لم تُحذف أو يلزم الاحتفاظ بها لأسباب تشغيلية أو قانونية. لطلب حذف الحساب أو الاستفسار عن بياناتك، تواصل مع إدارة المنصة."]]}},en:{terms:{title:"Terms of Use",sections:[["Using the platform","Z MEDIA provides news and related content for viewing and interaction. By using the site, you agree to these terms and applicable laws."],["Accounts and content","You are responsible for your account information and the content you submit. Do not post unlawful or deliberately misleading material, or material that violates another person's rights or privacy. Keep your password private."],["Comments and moderation","Comments and profile details may be public. Administrators may remove violating content or block accounts that misuse the platform. Administrator and verified status can only be assigned through trusted administration."],["News content","News is provided for informational purposes. Information may change or be corrected; publication does not guarantee completeness or continuing accuracy."],["Availability and changes","Features may be unavailable temporarily for maintenance or technical reasons. These terms may be updated when needed; consent is requested again when the version changes."],["Contact and termination","You may stop using the platform at any time. Contact Z MEDIA administration through the support channel provided by the platform for account or content requests."]]},privacy:{title:"Privacy Policy",sections:[["Data we process","When you register, Supabase Auth processes authentication details such as your email. Your display name and profile image are stored with your profile. Interactions store comment text, likes, the related article ID, and creation time."],["How data is used","Data is used to create and manage accounts, show profiles and comments, save likes, secure the platform, and administer content. Passwords are not stored as readable text; authentication is handled by Supabase Auth."],["Information visible to others","Published news, comments, display names, and associated profile images may be visible to visitors. Email and authentication data are not part of public content."],["Storage and services","Data is processed in this project's Supabase database and Storage. Language and theme preferences are stored locally in your browser. Supabase session storage keeps you signed in when you choose to sign in."],["Security and sharing","Database and file access policies are used, and administrative secrets are kept on the server. No technical protection is absolute. The service provider may process data to operate its services; account data is not sold."],["Retention and control","You can edit your display name and profile image from your profile. Data remains while the account and content remain unless deleted or retained for operational or legal reasons. Contact platform administration to request account deletion or ask about your data."]]}}};
+const COMMENT_TEXT={ar:{failed:"تعذر نشر التعليق. تحقق من اتصالك وحاول مجددًا.",loadFailed:"تعذر تحميل التعليقات. حاول تحديث الخبر.",duplicate:"هذا التعليق قيد الإرسال بالفعل.",more:"عرض المزيد من التعليقات"},en:{failed:"Could not post the comment. Check your connection and try again.",loadFailed:"Could not load comments. Try refreshing the article.",duplicate:"This comment is already being submitted.",more:"Show more comments"}};
+const pendingCommentKeys=new Set(),commentLoadPromises=new WeakMap();
 let legalVersion="1.0";
 const UX=()=>U[st.lang]||U.ar;
 function interactionIcon(name,active=false){
@@ -86,31 +90,62 @@ function text(){
  $("#bset").onclick=()=>{$("#panel").classList.add("open");mv(4)};
  spy();
  $("#ths").innerHTML=Object.keys(TH).map(k=>`<button data-k="${k}" class="${k===st.theme?"on":""}">${l.th[k]}</button>`).join("");
- const card=a=>`<article class="card" data-id="${esc(a.id)}"><div class="img">${a.img?`<img class="news-cover" src="${esc(a.img)}" alt="" loading="lazy" decoding="async">`:""}${a.br?`<span class="tag-b">${l.brk}</span>`:""}</div><div class="bd"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1]||"")}</span><div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><h3>${esc(a.title)}</h3><p class="post-excerpt">${esc(a.body||"")}</p>${a.source?`<div class="meta">${sourceMarkup(a.source)}</div>`:""}<div class="meta"><span data-views-for="${esc(a.id)}">${a.views||0} ${l.views}</span></div><div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}" aria-pressed="${Boolean(a.liked)}">${interactionIcon("like",Boolean(a.liked))}<span>${newsStats[a.id]?.like_count||0}</span></button><button type="button" data-comments="${esc(a.id)}" aria-label="${UX().comments}" aria-expanded="false">${interactionIcon("comment")}<span>${newsStats[a.id]?.comment_count||0}</span></button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">${interactionIcon("share")}</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}" aria-pressed="${savedArticleIds.has(a.id)}">${interactionIcon("save",savedArticleIds.has(a.id))}<span>${savedArticleIds.has(a.id)?UX().savedPost:UX().savePost}</span></button></div><section class="post-comments" data-post-comments="${esc(a.id)}" hidden><h2>${L().cm} · ${newsStats[a.id]?.comment_count||0}</h2><form class="cm-form post-comment-form" data-comment-form="${esc(a.id)}"><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form><div class="post-comment-list"></div></section><span class="more">${l.read}</span></div></article>`;
- const S=[...A].sort((x,y)=>y.ts-x.ts).filter(a=>(!newsSearch||`${a.title} ${a.body} ${a.source}`.toLowerCase().includes(newsSearch.toLowerCase()))&&(!newsCategory||String(a.cat)===newsCategory)),Wd=S.filter(a=>a.cat===1),B=S.filter(a=>a.br);
- $("#g1").innerHTML=S.map(card).join("")||`<p class="empty">${l.noNews}</p>`;
- $("#g2").innerHTML=Wd.map(card).join("");$("#world").hidden=!Wd.length;
- addCopyLinkButtons($("#g1"));addCopyLinkButtons($("#g2"));
- const more=$("#news-load-more");more.hidden=!hasMoreNews;more.textContent=UX().loadMore;
- $("#ticker").hidden=!B.length;$("#tk").textContent=B.map(a=>a.title).join("   •   ");
- tilt();
+ renderNewsCards();
 }
 let newsSearchTimer;
-$("#news-search").oninput=e=>{newsSearch=e.target.value;clearTimeout(newsSearchTimer);newsSearchTimer=setTimeout(text,120)};
+$("#news-search").oninput=e=>{newsSearch=e.target.value;clearTimeout(newsSearchTimer);newsSearchTimer=setTimeout(text,180)};
 $("#news-category").onchange=e=>{newsCategory=e.target.value;text()};
-function tilt(){document.querySelectorAll(".card").forEach(c=>{
+function newsCard(a,{priority=false}={}){
+ const l=L(),time=new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"});
+ return `<article class="card" data-id="${esc(a.id)}"><div class="img">${a.img?responsiveImage(a.image_path,{className:"news-cover",width:640,height:360,loading:priority?"eager":"lazy",fetchpriority:priority?"high":undefined,sizes:"(min-width:1025px) 33vw, (min-width:641px) 50vw, 100vw"}):""}<span class="category-badge">${esc(categoryNames[a.cat]||l.cats[a.cat-1]||"")}</span>${a.br?`<span class="tag-b">${l.brk}</span>`:""}</div><div class="bd"><div class="article-meta"><time datetime="${esc(new Date(a.ts).toISOString())}">${time}</time><span>${readingTime(a.body)}</span></div><h3>${esc(a.title)}</h3><p class="post-excerpt">${esc(a.body||"")}</p>${a.source?`<div class="meta">${sourceMarkup(a.source)}</div>`:""}<div class="post-byline">${postByline(a)}</div><div class="meta"><span data-views-for="${esc(a.id)}">${a.views||0} ${l.views}</span></div><div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}" aria-pressed="${Boolean(a.liked)}">${interactionIcon("like",Boolean(a.liked))}<span>${newsStats[a.id]?.like_count||0}</span></button><button type="button" data-comments="${esc(a.id)}" aria-label="${UX().comments}" aria-expanded="false">${interactionIcon("comment")}<span>${newsStats[a.id]?.comment_count||0}</span></button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">${interactionIcon("share")}</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}" aria-pressed="${savedArticleIds.has(a.id)}">${interactionIcon("save",savedArticleIds.has(a.id))}<span>${savedArticleIds.has(a.id)?UX().savedPost:UX().savePost}</span></button></div><section class="post-comments" data-post-comments="${esc(a.id)}" hidden><h2>${L().cm} · ${newsStats[a.id]?.comment_count||0}</h2><form class="cm-form post-comment-form" data-comment-form="${esc(a.id)}"><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form><div class="post-comment-list"></div></section><span class="more">${l.read}</span></div></article>`;
+}
+function readingTime(body){
+ const count=String(body||"").trim().split(/\s+/).filter(Boolean).length;
+ const minutes=Math.max(1,Math.ceil(count/200));
+ return st.lang==="ar"?`${minutes} ${minutes===1?"دقيقة":"دقائق"} قراءة`:`${minutes} min read`;
+}
+function renderNewsCards({append=false,articleIds=null}={}){
+ const l=L(),matches=[...A].sort((x,y)=>y.ts-x.ts).filter(a=>(!newsSearch||`${a.title} ${a.body} ${a.source}`.toLowerCase().includes(newsSearch.toLowerCase()))&&(!newsCategory||String(a.cat)===newsCategory));
+ const visible=articleIds?matches.filter(article=>articleIds.has(article.id)):matches,world=visible.filter(a=>a.cat===1);
+ const main=$("#g1"),worldGrid=$("#g2"),mainMarkup=visible.map((article,index)=>newsCard(article,{priority:!append&&index===0})).join(""),worldMarkup=world.map(article=>newsCard(article)).join("");
+ if(append){if(mainMarkup)main.insertAdjacentHTML("beforeend",mainMarkup);if(worldMarkup)worldGrid.insertAdjacentHTML("beforeend",worldMarkup)}
+ else{main.innerHTML=mainMarkup||`<p class="empty">${l.noNews}</p>`;worldGrid.innerHTML=worldMarkup}
+ $("#world").hidden=!matches.some(a=>a.cat===1);
+ addCopyLinkButtons(main);addCopyLinkButtons(worldGrid);
+ if(append){main.querySelectorAll(".card:not([data-tilt-ready])").forEach(tilt);worldGrid.querySelectorAll(".card:not([data-tilt-ready])").forEach(tilt)}
+ else tilt();
+ const breaking=matches.filter(a=>a.br);
+ $("#ticker").hidden=!breaking.length;$("#tk").textContent=breaking.map(a=>a.title).join("   •   ");
+ const more=$("#news-load-more");more.hidden=!hasMoreNews;more.textContent=UX().loadMore;
+}
+function tilt(root=document){const cards=root.matches?.(".card")?[root]:root.querySelectorAll(".card");cards.forEach(c=>{
+ if(c.dataset.tiltReady)return;c.dataset.tiltReady="true";
+ if(!hoverPointer||prefersReducedMotion||lowPowerDevice)return;
  c.onpointermove=e=>{if(!st.fx||prefersReducedMotion||lowPowerDevice||e.pointerType==="touch")return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`rotateY(${x*10}deg) rotateX(${-y*10}deg) translateZ(8px)`};
  c.onpointerleave=()=>c.style.transform=""})}
-function avatarUrl(path){return path?sb.storage.from("wm-media").getPublicUrl(path).data.publicUrl:""}
+function avatarUrl(path,transform){
+ if(!path)return "";
+ return sb.storage.from("wm-media").getPublicUrl(path,transform?{transform}:undefined).data.publicUrl;
+}
+function responsiveImage(path,{className="",width=640,height=360,loading="lazy",fetchpriority,sizes="100vw",alt=""}={}){
+ const src=avatarUrl(path);if(!src)return "";
+ const variants=[320,640,960].map(size=>`${esc(avatarUrl(path,{width:size,height:Math.round(size*height/width),resize:"cover",quality:75,format:"webp"}))} ${size}w`).join(", ");
+ return `<img class="${className}" src="${esc(src)}" srcset="${variants}" sizes="${sizes}" data-fallback="${esc(src)}" width="${width}" height="${height}" alt="${esc(alt)}" loading="${loading}" decoding="async"${fetchpriority?` fetchpriority="${fetchpriority}"`:""}>`;
+}
+document.addEventListener("error",event=>{
+ const image=event.target;
+ if(!(image instanceof HTMLImageElement)||!image.dataset.fallback)return;
+ image.removeAttribute("srcset");image.removeAttribute("sizes");image.src=image.dataset.fallback;delete image.dataset.fallback;
+},{capture:true});
 function avatarMarkup(name,path){
  const initial=esc((name||UX().defaultAvatar).trim().charAt(0).toUpperCase()||"W"),src=avatarUrl(path);
- return `<span class="av"><span class="av-initial">${initial}</span>${src?`<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}</span>`;
+ return `<span class="av"><span class="av-initial">${initial}</span>${src?`<img src="${esc(src)}" width="40" height="40" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:""}</span>`;
 }
 function verifiedBadge(){return `<span class="verified-badge" title="${st.lang==="ar"?"موثّق":"Verified"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.2 16.4-4-4 1.7-1.7 2.3 2.3 6-6 1.7 1.7z"></path></svg></span>`}
 function postByline(article){
  const agent=article.aiAgent,admin=article.admin,name=agent?.display_name||admin?.display_name||article.au||"Z MEDIA",avatar=agent?.avatar_path||admin?.avatar_path;
- const badge=agent?.is_verified||admin?verifiedBadge():"";
- return `${avatarMarkup(name,avatar)}<div><b>${esc(name)}</b> ${badge}</div>`;
+ const badge=agent?.is_verified||admin?verifiedBadge():"",role=agent?(st.lang==="ar"?"حساب إخباري":"News account"):admin?(st.lang==="ar"?"محرر":"Editor"):(st.lang==="ar"?"كاتب":"Author");
+ return `${avatarMarkup(name,avatar)}<div><b>${esc(name)}</b> ${badge}<small>${role}</small></div>`;
 }
 function sourceMarkup(value){
  return String(value||"").split(/(https:\/\/[^\s<]+)/g).map(part=>{
@@ -119,22 +154,38 @@ function sourceMarkup(value){
   try{const parsed=new URL(url);if(parsed.protocol!=="https:")return esc(part);return `<a href="${esc(parsed.href)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>${esc(tail)}`}catch{return esc(part)}
  }).join("");
 }
-async function loadPostComments(articleId,root){
+function loadPostComments(articleId,root,{append=false,offset=0}={}){
  const token=String(++commentsRequest);root.dataset.commentsRequest=token;
- const {data,error}=await sb.rpc("wm_comment_thread_page",{p_article_id:articleId,p_root_limit:20});
- if(error){toast(error.message);return}
- if(token!==root.dataset.commentsRequest||!root.isConnected)return;
- const list=root.querySelector(".post-comment-list");if(!list)return;
- list.innerHTML=(data||[]).map(comment=>commentNode(comment,articleId,0,comment.first_replies||[])).join("")||`<p class="empty">${L().noCm}</p>`;
+ const request=(async()=>{
+  const {data,error}=await sb.rpc("wm_comment_thread_page",{p_article_id:articleId,p_root_limit:20,p_offset:offset});
+  if(error){if(!append){const list=root.querySelector(".post-comment-list");if(list)list.innerHTML=`<p class="empty" role="alert">${COMMENT_TEXT[st.lang].loadFailed}</p>`}toast(error.message);return false}
+  if(token!==root.dataset.commentsRequest||!root.isConnected)return false;
+  const list=root.querySelector(".post-comment-list");if(!list)return false;
+  const comments=data||[],total=Number(comments[0]?.total_count||0),loaded=append?offset+comments.length:comments.length;
+  const markup=comments.map(comment=>commentNode(comment,articleId,0,comment.first_replies||[])).join("");
+  if(append){list.querySelector(".empty")?.remove();if(markup)list.insertAdjacentHTML("beforeend",markup)}
+  else list.innerHTML=markup||`<p class="empty">${L().noCm}</p>`;
+  root.dataset.commentsOffset=String(loaded);root.dataset.commentsTotal=String(total);
+  let more=root.querySelector("[data-load-comments]");
+  if(total>loaded){
+   if(!more){more=document.createElement("button");more.type="button";more.className="btn ghost comments-load-more";more.dataset.loadComments=articleId;list.after(more)}
+   more.dataset.offset=String(loaded);more.textContent=`${COMMENT_TEXT[st.lang].more} (${total-loaded})`;
+  }else more?.remove();
+  return true;
+ })();
+ commentLoadPromises.set(root,request);
+ return request;
 }
 async function watchPostComments(articleId,root){
- if(activeCommentsChannel)await sb.removeChannel(activeCommentsChannel);
+ if(activeCommentsChannel){const previous=activeCommentsChannel;activeCommentsChannel=null;await sb.removeChannel(previous)}
  activeCommentsChannel=sb.channel(`wm-comments-${articleId}`)
-  .on("postgres_changes",{event:"*",schema:"public",table:"wm_news_comments",filter:`article_id=eq.${articleId}`},()=>{
+  .on("postgres_changes",{event:"*",schema:"public",table:"wm_news_comments",filter:`article_id=eq.${articleId}`},payload=>{
    clearTimeout(commentRefreshTimer);
    commentRefreshTimer=setTimeout(async()=>{
     if(!root.isConnected||root.hidden||!root.getClientRects().length)return;
-    await loadPostComments(articleId,root);
+    const alreadyVisible=payload.eventType==="INSERT"&&payload.new?.id&&root.querySelector(`[data-comment-id="${CSS.escape(payload.new.id)}"]`);
+    const pendingOwnInsert=payload.eventType==="INSERT"&&payload.new?.author_id===currentUser?.id&&pendingCommentKeys.size>0;
+    if(!alreadyVisible&&!pendingOwnInsert)await loadPostComments(articleId,root);
     const {data,error}=await sb.from("wm_news_stats").select("id,comment_count,like_count").eq("id",articleId).maybeSingle();
     if(error){toast(error.message);return}
     newsStats[articleId]=data||{id:articleId,comment_count:0,like_count:0};updateActionCounts(articleId);
@@ -143,10 +194,20 @@ async function watchPostComments(articleId,root){
   .subscribe(status=>{if(status==="CHANNEL_ERROR")toast(UX().error)});
 }
 function commentNode(comment,articleId,depth=0,firstReplies=[]){
- const ai=comment.reply_kind==="ai"||Boolean(comment.agent_id),name=comment.display_name||UX().defaultAvatar,avatar=comment.avatar_path,owner=Boolean(comment.author_id&&currentUser?.id===comment.author_id),isAdmin=Boolean(currentAdmin),replyCount=Number(comment.reply_count||0),initial=firstReplies.length,commentId=esc(comment.id);
+  const ai=comment.reply_kind==="ai"||Boolean(comment.agent_id),name=comment.display_name||UX().defaultAvatar,avatar=comment.avatar_path,owner=Boolean(comment.author_id&&currentUser?.id===comment.author_id),isAdmin=Boolean(currentAdmin),replyCount=depth===0?Number(comment.reply_count||0):0,initial=firstReplies.length,commentId=esc(comment.id);
  const badge=ai?(comment.is_verified?verifiedBadge():""):(comment.is_admin||comment.is_verified?`${verifiedBadge()} <b>${UX().admin}</b>`:"");
  const moreText=left=>st.lang==="ar"?`عرض المزيد من الردود (${left})`:`Show more replies (${left})`;
- return `<div class="cm ${depth?"cm-reply":""}" data-comment-id="${commentId}" data-depth="${depth}" data-reply-count="${replyCount}">${avatarMarkup(name,avatar)}<div class="b"><div class="h"><b>${esc(name)}</b> ${badge}<br><time datetime="${esc(comment.created_at)}">${new Date(comment.created_at).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><div class="comment-content">${esc(comment.content)}</div><div class="comment-controls"><button type="button" data-open-reply="${commentId}">${UX().reply}</button>${owner?`<button type="button" data-edit-comment="${commentId}">${UX().edit}</button>`:""}${owner||isAdmin?`<button type="button" data-delete-comment="${commentId}">${UX().delete}</button>`:""}</div>${replyCount||initial?`<div class="comment-replies">${firstReplies.map(reply=>commentNode(reply,articleId,depth+1)).join("")}</div><div class="reply-tools"><button type="button" data-load-replies="${commentId}" data-article-id="${esc(articleId)}" data-offset="${initial}" data-initial-offset="${initial}" ${replyCount<=initial?"hidden":""}>${moreText(Math.max(0,replyCount-initial))}</button><button type="button" data-hide-replies="${commentId}" hidden>${st.lang==="ar"?"عرض ردود أقل":"Show fewer replies"}</button></div>`:""}<form class="cm-form post-comment-form reply-entry" data-reply-form="${commentId}" data-article-id="${esc(articleId)}" hidden><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form></div></div>`;
+  const replyControl=depth===0?`<button type="button" data-open-reply="${commentId}">${UX().reply}</button>`:"";
+  const replyForm=depth===0?`<form class="cm-form post-comment-form reply-entry" data-reply-form="${commentId}" data-article-id="${esc(articleId)}" hidden><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form>`:"";
+  return `<div class="cm ${depth?"cm-reply":""}" data-comment-id="${commentId}" data-depth="${depth}" data-reply-count="${replyCount}">${avatarMarkup(name,avatar)}<div class="b"><div class="h"><b>${esc(name)}</b> ${badge}<br><time datetime="${esc(comment.created_at)}">${new Date(comment.created_at).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><div class="comment-content">${esc(comment.content)}</div><div class="comment-controls">${replyControl}${owner?`<button type="button" data-edit-comment="${commentId}">${UX().edit}</button>`:""}${owner||isAdmin?`<button type="button" data-delete-comment="${commentId}">${UX().delete}</button>`:""}</div>${replyCount||initial?`<div class="comment-replies">${firstReplies.map(reply=>commentNode(reply,articleId,depth+1)).join("")}</div><div class="reply-tools"><button type="button" data-load-replies="${commentId}" data-article-id="${esc(articleId)}" data-offset="${initial}" data-initial-offset="${initial}" ${replyCount<=initial?"hidden":""}>${moreText(Math.max(0,replyCount-initial))}</button><button type="button" data-hide-replies="${commentId}" hidden>${st.lang==="ar"?"عرض ردود أقل":"Show fewer replies"}</button></div>`:""}${replyForm}</div></div>`;
+}
+async function loadMoreComments(button){
+  const root=button.closest("[data-post-comments]"),articleId=button.dataset.loadComments,offset=Number(button.dataset.offset)||0;
+  if(!root||!articleId||button.disabled)return;
+  button.disabled=true;
+  try{await loadPostComments(articleId,root,{append:true,offset})}
+  catch(error){console.error("Loading more comments failed:",error.message);toast(error.message||UX().error)}
+  finally{if(button.isConnected)button.disabled=false}
 }
 async function loadMoreReplies(button){
  const parentId=button.dataset.loadReplies,articleId=button.dataset.articleId,offset=Number(button.dataset.offset)||0,thread=button.closest(".cm"),container=thread?.querySelector(":scope > .b > .comment-replies");
@@ -251,17 +312,69 @@ async function saveLegalConsent(){
  currentLegalConsent={terms_accepted_at:acceptedAt,privacy_accepted_at:acceptedAt,legal_version:legalVersion};
 }
 function requireAuth(kind,articleId,content="",parentId=null){rememberInteraction({kind,articleId,content,parentId});openAuth("signin")}
-async function submitPostComment(articleId,content,parentId=null,targetRoot=null){
- if(!currentUser){requireAuth("comment",articleId,content,parentId);return false}
- if(!hasCurrentLegalConsent()){rememberInteraction({kind:"comment",articleId,content,parentId});openConsentRequired();return false}
- const value=content.trim();if(!value||value.length>300){toast(UX().error);return false}
- const {error}=await sb.from("wm_news_comments").insert({article_id:articleId,author_id:currentUser.id,parent_id:parentId,content:value});
- if(error){toast(error.message);return false}
- const {data,error:statsError}=await sb.from("wm_news_stats").select("id,comment_count,like_count").eq("id",articleId).maybeSingle();
- if(statsError)toast(statsError.message);else newsStats[articleId]=data||{id:articleId,comment_count:0,like_count:0};
- const root=targetRoot?.isConnected?targetRoot:$(`#reader [data-post-comments="${CSS.escape(articleId)}"]`);
- if(root){await loadPostComments(articleId,root);updateActionCounts(articleId)}else openReader(articleId,{focusComment:true});
- rememberInteraction(null);toast(st.lang==="ar"?"تم نشر التعليق.":"Comment posted.");return true;
+function sanitizeComment(content){return String(content??"").normalize("NFC").replace(/\u0000/g,"").trim()}
+async function submitPostComment(articleId,content,parentId=null,targetRoot=null,form=null){
+ const value=sanitizeComment(content);
+ if(!currentUser){requireAuth("comment",articleId,value,parentId);return false}
+ if(!hasCurrentLegalConsent()){rememberInteraction({kind:"comment",articleId,content:value,parentId});openConsentRequired();return false}
+ if(!value||value.length>300){toast(UX().error);return false}
+ const authorId=currentUser.id,displayName=currentProfile?.display_name||currentUser.email||UX().defaultAvatar,avatarPath=currentProfile?.avatar_path||null;
+ const requestKey=JSON.stringify([authorId,articleId,parentId||"",value]);
+ if(pendingCommentKeys.has(requestKey)){toast(COMMENT_TEXT[st.lang].duplicate);return false}
+ pendingCommentKeys.add(requestKey);
+ const submitButton=form?.querySelector('button[type="submit"]');
+ if(form){form.dataset.submitting="true";if(submitButton)submitButton.disabled=true}
+ let root=targetRoot?.isConnected?targetRoot:$(`#reader [data-post-comments="${CSS.escape(articleId)}"]`),optimisticId="",optimisticNode=null,parentNode=null,replyOffset=0,previousCount=Number(newsStats[articleId]?.comment_count)||0,previousRootOffset=0,previousRootTotal=0,didOptimisticWrite=false;
+ try{
+  if(!root){openReader(articleId,{openComments:true});root=$(`#reader [data-post-comments="${CSS.escape(articleId)}"]`)}
+  if(root){const pendingLoad=commentLoadPromises.get(root);if(pendingLoad)await pendingLoad}
+  optimisticId=`pending-${crypto.randomUUID()}`;
+  const optimistic={id:optimisticId,article_id:articleId,author_id:authorId,content:value,created_at:new Date().toISOString(),display_name:displayName,avatar_path:avatarPath,is_admin:Boolean(currentAdmin),reply_count:0};
+  if(root?.isConnected){
+   if(parentId){
+    parentNode=root.querySelector(`[data-comment-id="${CSS.escape(parentId)}"]`);
+    if(!parentNode)throw new Error("تعذر العثور على التعليق الأصلي للرد.");
+    let replies=parentNode.querySelector(":scope > .b > .comment-replies");
+    if(!replies){replies=document.createElement("div");replies.className="comment-replies";parentNode.querySelector(":scope > .b > .comment-controls")?.after(replies)}
+    replies.insertAdjacentHTML("beforeend",commentNode(optimistic,articleId,1));
+    optimisticNode=replies.querySelector(`[data-comment-id="${CSS.escape(optimisticId)}"]`);
+    didOptimisticWrite=true;
+    const total=Number(parentNode.dataset.replyCount||0)+1,more=parentNode.querySelector(":scope > .b > .reply-tools [data-load-replies]");
+    parentNode.dataset.replyCount=String(total);
+    if(more){replyOffset=Number(more.dataset.offset||0);more.dataset.offset=String(replyOffset+1);more.hidden=replyOffset+1>=total;more.textContent=st.lang==="ar"?`عرض المزيد من الردود (${Math.max(0,total-replyOffset-1)})`:`Show more replies (${Math.max(0,total-replyOffset-1)})`}
+   }else{
+    const list=root.querySelector(".post-comment-list");
+    if(list){list.querySelector(".empty")?.remove();list.insertAdjacentHTML("afterbegin",commentNode(optimistic,articleId,0));optimisticNode=list.querySelector(`[data-comment-id="${CSS.escape(optimisticId)}"]`)}
+    didOptimisticWrite=true;
+    previousRootTotal=Number(root.dataset.commentsTotal||0);previousRootOffset=Number(root.dataset.commentsOffset||0);
+    const total=previousRootTotal+1,offset=previousRootOffset+1;
+    root.dataset.commentsTotal=String(total);root.dataset.commentsOffset=String(offset);
+    const more=root.querySelector("[data-load-comments]");
+    if(more){more.dataset.offset=String(offset);more.textContent=`${COMMENT_TEXT[st.lang].more} (${Math.max(0,total-offset)})`;more.hidden=offset>=total}
+   }
+  }
+  newsStats[articleId]={...(newsStats[articleId]||{id:articleId,like_count:0}),id:articleId,comment_count:previousCount+1};
+  updateActionCounts(articleId);
+  const {data,error}=await sb.from("wm_news_comments").insert({article_id:articleId,author_id:authorId,parent_id:parentId,content:value}).select("id,article_id,author_id,parent_id,content,created_at").single();
+  if(error)throw error;
+  if(optimisticNode?.isConnected){
+   optimisticNode.outerHTML=commentNode({...data,display_name:displayName,avatar_path:avatarPath,is_admin:Boolean(currentAdmin),reply_count:0},articleId,parentId?1:0);
+  }
+  const {data:stats,error:statsError}=await sb.from("wm_news_stats").select("id,comment_count,like_count").eq("id",articleId).maybeSingle();
+  if(statsError)console.error("Comment saved but its statistics could not be refreshed:",statsError.message);
+  else if(stats)newsStats[articleId]=stats;
+  updateActionCounts(articleId);rememberInteraction(null);
+  toast(st.lang==="ar"?"تم نشر التعليق.":"Comment posted.");return true;
+ }catch(error){
+  if(didOptimisticWrite)optimisticNode?.remove();
+  newsStats[articleId]={...(newsStats[articleId]||{id:articleId,like_count:0}),id:articleId,comment_count:Math.max(0,previousCount)};
+  if(didOptimisticWrite&&root&&!parentId){root.dataset.commentsTotal=String(previousRootTotal);root.dataset.commentsOffset=String(previousRootOffset);const more=root.querySelector("[data-load-comments]");if(more){more.dataset.offset=String(previousRootOffset);more.hidden=previousRootTotal<=previousRootOffset;more.textContent=`${COMMENT_TEXT[st.lang].more} (${Math.max(0,previousRootTotal-previousRootOffset)})`}}
+  if(didOptimisticWrite&&parentNode){parentNode.dataset.replyCount=String(Math.max(0,Number(parentNode.dataset.replyCount||0)-1));const more=parentNode.querySelector(":scope > .b > .reply-tools [data-load-replies]");if(more){more.dataset.offset=String(replyOffset);more.hidden=replyOffset>=Number(parentNode.dataset.replyCount);more.textContent=st.lang==="ar"?`عرض المزيد من الردود (${Math.max(0,Number(parentNode.dataset.replyCount)-replyOffset)})`:`Show more replies (${Math.max(0,Number(parentNode.dataset.replyCount)-replyOffset)})`}}
+  updateActionCounts(articleId);console.error("Comment submission failed:",error.message);toast(COMMENT_TEXT[st.lang].failed);return false;
+ }finally{
+  pendingCommentKeys.delete(requestKey);
+  if(form){delete form.dataset.submitting;if(submitButton)submitButton.disabled=false}
+ }
 }
 async function resumePendingInteraction(){
  if(!currentUser||!pendingInteraction)return;
@@ -282,6 +395,8 @@ document.addEventListener("click",async e=>{
  if(closeComments){closeComments.closest(".post-comments")?.classList.remove("comments-sheet");$("#reader [data-comments]")?.setAttribute("aria-expanded","false");return}
  const loadReplies=e.target.closest("[data-load-replies]");
  if(loadReplies){await loadMoreReplies(loadReplies);return}
+ const loadComments=e.target.closest("[data-load-comments]");
+ if(loadComments){await loadMoreComments(loadComments);return}
  const hideReplies=e.target.closest("[data-hide-replies]");
  if(hideReplies){
   const thread=hideReplies.closest(".cm"),more=thread?.querySelector(":scope > .b > .reply-tools [data-load-replies]"),container=thread?.querySelector(":scope > .b > .comment-replies");
@@ -451,18 +566,21 @@ $("#p1").oninput=e=>{st.p=e.target.value;save();paint()};$("#p2").oninput=e=>{st
 $("#t3").onchange=e=>{st.d3=e.target.checked;save();paint()};$("#tf").onchange=e=>{st.fx=e.target.checked;save();paint()};
 $("#rs").onclick=()=>{st={lang:st.lang,theme:"red",p:TH.red[0],s:TH.red[1],d3:true,fx:true};save();paint();text();toast(L().saved)};
 /* globe: orthographic projection, graticule + news hubs + moving arcs */
-const cv=$("#globe"),g=cv.getContext("2d");let W,H,rot=0,globeFrame=0;
+const cv=$("#globe"),g=cv.getContext("2d");let W,H,rot=0,globeFrame=0,lastGlobeFrame=0;
 const prefersReducedMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPowerDevice=(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||(navigator.deviceMemory&&navigator.deviceMemory<=2)||navigator.connection?.saveData===true;
+const hoverPointer=matchMedia("(hover: hover) and (pointer: fine)").matches;
 if(lowPowerDevice||prefersReducedMotion)R.classList.add("low-power");
 const hubs=[[40.7,-74],[51.5,-.1],[25.2,55.3],[35.7,139.7],[-33.9,151.2],[30,31.2],[-23.5,-46.6],[28.6,77.2],[55.7,37.6],[1.35,103.8]];
 const arcs=[[0,1],[1,2],[2,3],[3,4],[5,1],[0,6],[7,9],[8,1]];
 function rs(){const d=Math.min(devicePixelRatio||1,innerWidth<700?1:1.5);W=cv.width=innerWidth*d;H=cv.height=innerHeight*d;syncGlobeAnimation()}
 addEventListener("resize",rs);rs();
 function pr(lat,lon,r,cx,cy){const la=lat*Math.PI/180,lo=lon*Math.PI/180+rot,x=Math.cos(la)*Math.sin(lo),y=Math.sin(la),z=Math.cos(la)*Math.cos(lo);return{x:cx+x*r,y:cy-y*r,z}}
-function draw(){
+function draw(timestamp=performance.now()){
  globeFrame=0;if(!st.d3||document.hidden)return;
  const animate=st.fx&&!prefersReducedMotion&&!lowPowerDevice;
+ if(animate&&timestamp-lastGlobeFrame<1000/30){globeFrame=requestAnimationFrame(draw);return}
+ lastGlobeFrame=timestamp;
  {const r=Math.min(W,H)*(W<H?.46:.42),cx=W*(W<H?.5:(R.dir==="rtl"?.3:.7)),cy=H*(W<H?.3:.45),col=getComputedStyle(R).getPropertyValue("--p").trim()||"#ff2a2a";
  g.clearRect(0,0,W,H);
  const gr=g.createRadialGradient(cx,cy,r*.2,cx,cy,r*1.15);gr.addColorStop(0,"rgba(0,0,0,0)");gr.addColorStop(.85,"rgba(0,0,0,0)");gr.addColorStop(1,col+"55");g.fillStyle=gr;g.beginPath();g.arc(cx,cy,r*1.15,0,7);g.fill();
@@ -486,7 +604,7 @@ function mapArticle(article){
 }
 async function loadNewsData(){
  const [articles,categories,admins,siteSettings,agents]=await Promise.all([
-  sb.from("wm_news_articles").select("*").eq("status","published").order("published_at",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).range(0,39),
+  sb.from("wm_news_articles").select(NEWS_COLUMNS).eq("status","published").order("published_at",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).range(0,NEWS_PAGE_SIZE),
   sb.from("wm_categories").select("id,name_ar,name_en").order("position"),
   sb.from("wm_admins").select("user_id,display_name,avatar_path"),
   sb.from("wm_site_settings").select("theme,primary_color,secondary_color,legal_version").eq("id",1).maybeSingle(),
@@ -499,7 +617,8 @@ async function loadNewsData(){
  publicAdmins=admins.data||[];
  publicAgents=agents.error?[]:(agents.data||[]);
  categoryRows=categories.data||[];
- A=(articles.data||[]).map(mapArticle);newsOffset=A.length;hasMoreNews=A.length===40;
+ const articleRows=articles.data||[];
+ A=articleRows.slice(0,NEWS_PAGE_SIZE).map(mapArticle);newsOffset=A.length;hasMoreNews=articleRows.length>NEWS_PAGE_SIZE;
  const articleIds=A.map(article=>article.id);
  const {data:stats,error:statsError}=articleIds.length
   ?await sb.from("wm_news_stats").select("id,comment_count,like_count").in("id",articleIds)
@@ -546,11 +665,11 @@ async function loadMoreNews(){
  if(newsPageBusy||!hasMoreNews)return;
  newsPageBusy=true;const button=$("#news-load-more");button.disabled=true;
  try{
-  const {data:rows,error}=await sb.from("wm_news_articles").select("*").eq("status","published")
+  const {data:rows,error}=await sb.from("wm_news_articles").select(NEWS_COLUMNS).eq("status","published")
    .order("published_at",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false})
-   .range(newsOffset,newsOffset+39);
+   .range(newsOffset,newsOffset+NEWS_PAGE_SIZE);
   if(error)throw error;
-  const page=(rows||[]).map(mapArticle).filter(article=>!A.some(existing=>existing.id===article.id)),ids=page.map(article=>article.id);
+  const page=(rows||[]).slice(0,NEWS_PAGE_SIZE).map(mapArticle).filter(article=>!A.some(existing=>existing.id===article.id)),ids=page.map(article=>article.id);
   if(ids.length){
    const [stats,likes,saved]=await Promise.all([
     sb.from("wm_news_stats").select("id,comment_count,like_count").in("id",ids),
@@ -563,7 +682,8 @@ async function loadMoreNews(){
    page.forEach(article=>article.liked=likedIds.has(article.id));
    (saved.data||[]).forEach(item=>savedArticleIds.add(item.article_id));
   }
-  A.push(...page);newsOffset+=(rows||[]).length;hasMoreNews=(rows||[]).length===40;text();
+  A.push(...page);newsOffset+=Math.min((rows||[]).length,NEWS_PAGE_SIZE);hasMoreNews=(rows||[]).length>NEWS_PAGE_SIZE;
+  renderNewsCards({append:true,articleIds:new Set(page.map(article=>article.id))});
  }catch(error){toast(error.message||UX().error)}
  finally{newsPageBusy=false;button.disabled=false}
 }
@@ -649,7 +769,8 @@ async function copyArticleLink(id){
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function mv(i){const b=$("#bnav"),it=[...b.querySelectorAll("a,button")],t=it[i],p=b.querySelector(".pill");if(!t||!p||!t.offsetWidth)return;it.forEach(x=>x.classList.toggle("on",x===t));p.style.width=t.offsetWidth+"px";p.style.transform=`translateX(${t.offsetLeft}px)`}
 function spy(){if($("#panel").classList.contains("open"))return;let k=0;["top","latest","world"].forEach((id,i)=>{const e=document.getElementById(id);if(e&&!e.hidden&&e.getBoundingClientRect().top<innerHeight*.45)k=i});mv(k)}
-addEventListener("scroll",spy,{passive:true});addEventListener("resize",spy);$("#x").addEventListener("click",spy);
+function scheduleSpy(){if(spyFrame)return;spyFrame=requestAnimationFrame(()=>{spyFrame=0;spy()})}
+addEventListener("scroll",scheduleSpy,{passive:true});addEventListener("resize",scheduleSpy);$("#x").addEventListener("click",scheduleSpy);
 /* reader */
 function openReader(id,options={}){
  const a=A.find(x=>x.id===id);if(!a)return;
@@ -657,6 +778,8 @@ function openReader(id,options={}){
  const commentsCount=newsStats[a.id]?.comment_count||0,commentSheet=options.openComments?" comments-sheet":"";
  $("#reader").innerHTML=`<div class="rd"><button class="ib" id="rx" aria-label="${UX().close}" style="position:absolute;top:12px;inset-inline-end:12px;z-index:2">✕</button>${a.img?`<img class="reader-cover" src="${esc(a.img)}" alt="" fetchpriority="high">`:""}<div class="rt"><span class="cat">${esc(categoryNames[a.cat]||l.cats[a.cat-1])}</span>${a.br?` <span class="tag-b">${l.brk}</span>`:""}<div class="post-byline">${postByline(a)}<time>${new Date(a.ts).toLocaleString(st.lang==="ar"?"ar":"en",{dateStyle:"medium",timeStyle:"short"})}</time></div><div class="rh">${esc(a.title)}</div><div class="meta">${a.source?`${sourceMarkup(a.source)} · `:""}<span data-reader-views>${a.views||0}</span> ${l.views}</div><div class="rb">${esc(a.body||"")}</div>${images}${videos}<div class="act post-actions"><button type="button" data-like="${esc(a.id)}" aria-label="${UX().likes}" aria-pressed="${Boolean(a.liked)}">${interactionIcon("like",Boolean(a.liked))}<span>${newsStats[a.id]?.like_count||0}</span></button><button type="button" data-comments="${esc(a.id)}" aria-label="${UX().comments}" aria-expanded="${Boolean(options.openComments)}">${interactionIcon("comment")}<span>${commentsCount}</span></button><button type="button" data-share="${esc(a.id)}" aria-label="${UX().share}">${interactionIcon("share")}</button><button type="button" data-save-post="${esc(a.id)}" aria-label="${savedArticleIds.has(a.id)?UX().unsavePost:UX().savePost}" aria-pressed="${savedArticleIds.has(a.id)}">${interactionIcon("save",savedArticleIds.has(a.id))}<span>${savedArticleIds.has(a.id)?UX().savedPost:UX().savePost}</span></button></div><section class="post-comments${commentSheet}" data-post-comments="${esc(a.id)}"><header class="comments-sheet-head"><div class="sheet-grab" aria-hidden="true"></div><div class="comment-post-preview">${a.img?`<img src="${esc(a.img)}" alt="" loading="lazy" decoding="async">`:""}<div><b>${esc(a.title)}</b><span>${esc(a.admin?.display_name||a.au||"Z MEDIA")}</span></div><button type="button" class="ib" data-close-comments aria-label="${UX().close}">✕</button></div><h2>${l.cm} · ${commentsCount}</h2></header><div class="post-comment-list"></div><form class="cm-form post-comment-form" data-comment-form="${esc(a.id)}"><textarea name="content" maxlength="300" required placeholder="${UX().commentPlaceholder}"></textarea><button class="btn" type="submit">${UX().send}</button></form></section></div></div>`;
  $("#reader").hidden=false;addCopyLinkButtons($("#reader"));
+ const readerCover=$("#reader .reader-cover");
+ if(readerCover&&a.image_path)readerCover.outerHTML=responsiveImage(a.image_path,{className:"reader-cover",width:1200,height:675,loading:"eager",fetchpriority:"high",sizes:"(max-width:760px) 100vw, 760px"});
  const panel=$("#reader [data-post-comments]"),commentsReady=loadPostComments(id,panel);
  watchPostComments(id,panel);
  if(options.focusComment)setTimeout(()=>panel.querySelector("textarea")?.focus({preventScroll:true}),0);
@@ -664,15 +787,19 @@ function openReader(id,options={}){
  recordArticleView(a);
 }
 document.addEventListener("submit",async e=>{
- const form=e.target.closest("[data-comment-form],[data-reply-form]");if(!form)return;e.preventDefault();
- const content=String(new FormData(form).get("content")||"").trim();if(!content||content.length>300){toast(UX().error);return}
- const articleId=form.dataset.commentForm||form.dataset.articleId,parentId=form.dataset.parentId||null;
+ const form=e.target.closest("[data-comment-form],[data-reply-form]");if(!form||form.dataset.submitting==="true")return;e.preventDefault();
+ const content=sanitizeComment(new FormData(form).get("content"));if(!content||content.length>300){toast(UX().error);return}
+ const articleId=form.dataset.commentForm||form.dataset.articleId,parentId=form.dataset.replyForm||null;
  if(!currentUser){requireAuth("comment",articleId,content,parentId);return}
- if(await submitPostComment(articleId,content,parentId,form.closest("[data-post-comments]")))form.reset();
+ if(await submitPostComment(articleId,content,parentId,form.closest("[data-post-comments]"),form))form.reset();
 });
 document.addEventListener("click",e=>{const c=e.target.closest(".card[data-id]");if(!c||e.target.closest(".post-actions,.post-comments"))return;openReader(c.dataset.id)});
-$("#reader").onclick=e=>{if(e.target.id==="reader"||e.target.closest("#rx"))$("#reader").hidden=true};
-addEventListener("keydown",e=>{if(e.key==="Escape")$("#reader").hidden=true});
+function closeReader(){
+ $("#reader").hidden=true;clearTimeout(commentRefreshTimer);commentRefreshTimer=null;
+ if(activeCommentsChannel){const channel=activeCommentsChannel;activeCommentsChannel=null;sb.removeChannel(channel).then(status=>{if(status==="error")toast(UX().error)}).catch(error=>toast(error.message||UX().error))}
+}
+$("#reader").onclick=e=>{if(e.target.id==="reader"||e.target.closest("#rx"))closeReader()};
+addEventListener("keydown",e=>{if(e.key==="Escape")closeReader()});
 /* admin lives in admin.html */
 if(location.hash==="#admin")location.replace("admin.html");
 

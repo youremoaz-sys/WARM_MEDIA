@@ -439,6 +439,33 @@ drop trigger if exists wm_comment_featured_admin_only on public.wm_news_comments
 create trigger wm_comment_featured_admin_only before update on public.wm_news_comments
   for each row execute function public.wm_guard_comment_featured();
 
+create or replace function public.wm_guard_comment_parent_depth()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  parent_article uuid;
+  parent_parent uuid;
+begin
+  if new.parent_id is null then
+    return new;
+  end if;
+  select c.article_id, c.parent_id into parent_article, parent_parent
+  from public.wm_news_comments c
+  where c.id = new.parent_id;
+  if not found or parent_article is distinct from new.article_id or parent_parent is not null then
+    raise exception 'Replies must target a root comment on the same article'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists wm_comment_parent_root_only on public.wm_news_comments;
+create trigger wm_comment_parent_root_only before insert or update on public.wm_news_comments
+  for each row execute function public.wm_guard_comment_parent_depth();
+
 create or replace function public.wm_increment_view(article uuid)
 returns void
 language sql security definer
@@ -579,7 +606,9 @@ create policy "Authenticated users add comments" on public.wm_news_comments
     ))
     and (parent_id is null or exists (
       select 1 from public.wm_news_comments parent
-      where parent.id = parent_id and parent.article_id = article_id
+      where parent.id = public.wm_news_comments.parent_id
+        and parent.article_id = public.wm_news_comments.article_id
+        and parent.parent_id is null
     ))
   );
 drop policy if exists "Owners edit comments" on public.wm_news_comments;
@@ -984,24 +1013,30 @@ grant all on public.wm_ai_providers, public.wm_ai_agents, public.wm_ai_topics,
   public.wm_ai_audit_log, public.wm_ai_scheduler_runs, public.wm_ai_comment_replies
   to service_role;
 
-create or replace function public.wm_comment_thread_page(p_article_id uuid, p_root_limit integer default 20)
+drop function if exists public.wm_comment_thread_page(uuid, integer);
+create or replace function public.wm_comment_thread_page(
+  p_article_id uuid, p_root_limit integer default 20, p_offset integer default 0
+)
 returns table (
   id uuid, article_id uuid, author_id uuid, content text, created_at timestamptz,
-  display_name text, avatar_path text, is_admin boolean, reply_count bigint, first_replies jsonb
+  display_name text, avatar_path text, is_admin boolean, reply_count bigint,
+  first_replies jsonb, total_count bigint
 )
 language sql stable security definer
 set search_path = public, pg_temp
 as $$
   with roots as (
     select c.id, c.article_id, c.author_id, c.content, c.created_at,
-           p.display_name, p.avatar_path, public.wm_is_admin(c.author_id) as is_admin
+           p.display_name, p.avatar_path, public.wm_is_admin(c.author_id) as is_admin,
+           count(*) over ()::bigint as total_count
     from public.wm_news_comments c
     join public.wm_news_articles a on a.id = c.article_id
     left join public.wm_profiles p on p.user_id = c.author_id
     where c.article_id = p_article_id and c.parent_id is null
       and (a.status = 'published' or public.wm_is_admin())
-    order by c.created_at desc
+    order by c.created_at desc, c.id desc
     limit greatest(1, least(coalesce(p_root_limit, 20), 50))
+    offset greatest(0, coalesce(p_offset, 0))
   ),
   raw_replies as (
     select c.id, c.parent_id, c.author_id, null::uuid as agent_id, c.content, c.created_at,
@@ -1039,10 +1074,10 @@ as $$
   select r.id, r.article_id, r.author_id, r.content, r.created_at,
          r.display_name, r.avatar_path, r.is_admin,
          coalesce((select max(rr.total) from reply_rows rr where rr.parent_id = r.id), 0)::bigint,
-         coalesce(ir.items, '[]'::jsonb)
+         coalesce(ir.items, '[]'::jsonb), r.total_count
   from roots r
   left join initial_replies ir on ir.parent_id = r.id
-  order by r.created_at desc;
+  order by r.created_at desc, r.id desc;
 $$;
 
 create or replace function public.wm_comment_replies_page(
@@ -1098,9 +1133,9 @@ begin
     order by r.position;
 end;
 $$;
-revoke all on function public.wm_comment_thread_page(uuid, integer) from public;
+revoke all on function public.wm_comment_thread_page(uuid, integer, integer) from public;
 revoke all on function public.wm_comment_replies_page(uuid, integer, integer) from public;
-grant execute on function public.wm_comment_thread_page(uuid, integer) to anon, authenticated;
+grant execute on function public.wm_comment_thread_page(uuid, integer, integer) to anon, authenticated;
 grant execute on function public.wm_comment_replies_page(uuid, integer, integer) to anon, authenticated;
 
 drop policy if exists "Admins manage AI avatars" on storage.objects;
