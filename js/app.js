@@ -375,17 +375,21 @@ function requireAuth(kind,articleId,content="",parentId=null){rememberInteractio
 function sanitizeComment(content){return String(content??"").normalize("NFC").replace(/\u0000/g,"").trim()}
 async function submitPostComment(articleId,content,parentId=null,targetRoot=null,form=null){
  const value=sanitizeComment(content);
- if(!currentUser){requireAuth("comment",articleId,value,parentId);return false}
- if(!hasCurrentLegalConsent()){rememberInteraction({kind:"comment",articleId,content:value,parentId});openConsentRequired();return false}
  if(!value||value.length>300){toast(UX().error);return false}
- const authorId=currentUser.id,displayName=currentProfile?.display_name||currentUser.email||UX().defaultAvatar,avatarPath=currentProfile?.avatar_path||null;
- const requestKey=JSON.stringify([authorId,articleId,parentId||"",value]);
+ const requestKey=JSON.stringify([currentUser?.id||"",articleId,parentId||"",value]);
  if(pendingCommentKeys.has(requestKey)){toast(COMMENT_TEXT[st.lang].duplicate);return false}
  pendingCommentKeys.add(requestKey);
  const submitButton=form?.querySelector('button[type="submit"]');
  if(form){form.dataset.submitting="true";if(submitButton)submitButton.disabled=true}
  let root=targetRoot?.isConnected?targetRoot:document.querySelector(`.card[data-id="${CSS.escape(articleId)}"] [data-post-comments]`)||$(`#reader [data-post-comments="${CSS.escape(articleId)}"]`),optimisticId="",optimisticNode=null,parentNode=null,replyOffset=0,previousRootOffset=0,previousRootTotal=0,didOptimisticWrite=false;
  try{
+  const {data:authData,error:authError}=await sb.auth.getSession();
+  if(authError)throw authError;
+  const session=authData.session;
+  if(!session?.user){currentUser=null;requireAuth("comment",articleId,value,parentId);return false}
+  if(currentUser?.id!==session.user.id)await syncAccount(session);
+  if(!hasCurrentLegalConsent()){rememberInteraction({kind:"comment",articleId,content:value,parentId});openConsentRequired();return false}
+  const authorId=session.user.id,displayName=currentProfile?.display_name||session.user.email||UX().defaultAvatar,avatarPath=currentProfile?.avatar_path||null;
   if(!root)throw new Error("تعذر العثور على منطقة التعليقات لهذا الخبر.");
   if(root.hidden)setPostCommentsOpen(root,true);
   if(root){const pendingLoad=commentLoadPromises.get(root);if(pendingLoad)await pendingLoad.promise}
@@ -435,7 +439,7 @@ async function submitPostComment(articleId,content,parentId=null,targetRoot=null
   newsStats[articleId]={...(newsStats[articleId]||{id:articleId,like_count:0}),id:articleId,comment_count:Math.max(0,(Number(newsStats[articleId]?.comment_count)||0)-1)};
   if(didOptimisticWrite&&root&&!parentId){root.dataset.commentsTotal=String(previousRootTotal);root.dataset.commentsOffset=String(previousRootOffset);const more=root.querySelector("[data-load-comments]");if(more){more.dataset.offset=String(previousRootOffset);more.hidden=previousRootTotal<=previousRootOffset;more.textContent=`${COMMENT_TEXT[st.lang].more} (${Math.max(0,previousRootTotal-previousRootOffset)})`}}
   if(didOptimisticWrite&&parentNode){parentNode.dataset.replyCount=String(Math.max(0,Number(parentNode.dataset.replyCount||0)-1));const more=parentNode.querySelector(":scope > .b > .reply-tools [data-load-replies]");if(more){more.dataset.offset=String(replyOffset);more.hidden=replyOffset>=Number(parentNode.dataset.replyCount);more.textContent=st.lang==="ar"?`عرض المزيد من الردود (${Math.max(0,Number(parentNode.dataset.replyCount)-replyOffset)})`:`Show more replies (${Math.max(0,Number(parentNode.dataset.replyCount)-replyOffset)})`}}
-  updateActionCounts(articleId);console.error("Comment submission failed:",error.message);toast(COMMENT_TEXT[st.lang].failed);return false;
+  updateActionCounts(articleId);console.error("Comment submission failed:",{code:error?.code,message:error?.message||String(error),details:error?.details,hint:error?.hint,status:error?.status});toast(COMMENT_TEXT[st.lang].failed);return false;
  }finally{
   pendingCommentKeys.delete(requestKey);
   if(form){delete form.dataset.submitting;if(submitButton)submitButton.disabled=false}
@@ -875,7 +879,7 @@ function openReader(id,options={}){
  recordArticleView(a);
 }
 document.addEventListener("submit",async e=>{
- const form=e.target.closest("[data-comment-form],[data-reply-form]");if(!form||form.dataset.submitting==="true")return;e.preventDefault();
+ const form=e.target.closest("[data-comment-form],[data-reply-form]");if(!form)return;e.preventDefault();if(form.dataset.submitting==="true"){toast(COMMENT_TEXT[st.lang].duplicate);return}
  const content=sanitizeComment(new FormData(form).get("content"));if(!content||content.length>300){toast(UX().error);return}
  const articleId=form.dataset.commentForm||form.dataset.articleId,parentId=form.dataset.replyForm||null;
  if(!currentUser){requireAuth("comment",articleId,content,parentId);return}
